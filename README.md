@@ -235,3 +235,16 @@ Se o navegador bloquear o som do telão, clique uma vez na janela do telão.
 - **Histórico:** louvores cantados por culto e os mais cantados.
 - **Celular completo** (`/remote.html`): congelar, cartaz, Bíblia e controles de vídeo.
 - **OBS:** `/obs.html` mostra só a letra com fundo transparente (`?faixa=1`, `?pos=topo`, `?tamanho=80`).
+
+## Aplicativo do Windows (recomendado)
+
+1. Baixe o **Projecao-ADPC-Setup-x.y.z.exe** em *Releases* (no GitHub) e abra.
+2. Na primeira vez o Windows pode avisar “O Windows protegeu o computador”: clique em **Mais informações → Executar assim mesmo**.
+3. Pronto: o ícone **Projeção ADPC** fica na Área de Trabalho e no Menu Iniciar. Não precisa instalar mais nada.
+
+- Abre como programa (sem navegador); com o projetor ligado, o telão abre sozinho em tela cheia nele.
+- Funciona sem internet (só a busca de letras, a tradução e as atualizações usam internet).
+- Os dados ficam em `%LOCALAPPDATA%\ProjecaoIgreja\dados` — atualizar ou reinstalar não apaga nada.
+- Atualizações: botão **Atualizar** no painel, como sempre. Quando uma versão pedir peças novas, ele avisa para baixar o instalador novo (instala por cima).
+
+Para gerar um instalador novo: mude a versão no `package.json`, crie a tag (`git tag v2.1.0 && git push --tags`). O GitHub monta o `.exe` e publica em *Releases*.

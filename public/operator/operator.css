@@ -1710,3 +1710,22 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .web-row.have .t { color: var(--text); }
 .song.just-in { box-shadow: inset 3px 0 0 #3ecf8e; background: rgba(62, 207, 142, .07); }
 .song.just-in .t::after { content: 'baixado agora'; margin-left: 8px; font-size: 10.5px; font-weight: 600; color: #3ecf8e; }
+
+/* ---------- Cortar vídeo/áudio ---------- */
+#cutDlg { width: min(760px, 94vw); }
+.cut-body { padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.cut-pv video { width: 100%; max-height: 46vh; background: #000; border-radius: 10px; display: block; }
+.cut-pv.aud audio { width: 100%; }
+.cut-bar { position: relative; height: 34px; border-radius: 8px; background: var(--ds-raised); border: 1px solid var(--ds-border); cursor: pointer; touch-action: none; }
+.cut-sel { position: absolute; top: 0; bottom: 0; background: rgba(var(--accent-rgb), .28); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.cut-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.cut-h { position: absolute; top: 50%; width: 14px; height: 40px; margin: -20px 0 0 -7px; border-radius: 5px; background: var(--accent); cursor: ew-resize; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.cut-h::after { content: ''; position: absolute; left: 5px; top: 12px; width: 4px; height: 16px; border-left: 1px solid rgba(255,255,255,.7); border-right: 1px solid rgba(255,255,255,.7); }
+.cut-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.cut-t { display: flex; align-items: center; gap: 8px; }
+.cut-row .cut-t:last-child { justify-content: flex-end; }
+.cut-t span { color: var(--muted); font-size: 12px; }
+.cut-t b { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 48px; }
+.cut-len { color: var(--muted); font-size: 12.5px; text-align: center; }
+.cut-row2 { display: flex; gap: 8px; }
+.mrow .mini.on { color: var(--accent); }

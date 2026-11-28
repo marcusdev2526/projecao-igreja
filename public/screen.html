@@ -137,7 +137,17 @@
     el.volume = p.volume ?? 1;
     el.playbackRate = p.rate || 1;
     el.loop = false;
-    if (p.seek != null && isFinite(p.seek)) { try { el.currentTime = p.seek; } catch {} }
+    // corte (trecho marcado na Mídia): começa no início marcado
+    const A = p.cutA || 0;
+    if (p.seek != null && isFinite(p.seek)) { try { el.currentTime = Math.max(p.seek, A); } catch {} }
+    else if (A && el.currentTime < A - 0.3) { try { el.currentTime = A; } catch {} }
+    if (!el._cutWired) {
+      el._cutWired = true;
+      el.addEventListener('timeupdate', () => {
+        const B = pState?.el === el ? pState.cutB : 0;
+        if (B && el.currentTime >= B && !el.paused) { el.pause(); if (isMaster()) socket.emit('player-ended', { seq: pState?.seq }); }
+      });
+    }
     if (p.status === 'playing') {
       cancelFade(el);
       el.play().catch(() => { if (isMaster()) { el.muted = true; el.play().catch(() => {}); unlock.hidden = embedded; socket.emit('player-blocked'); } });

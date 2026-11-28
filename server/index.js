@@ -13,6 +13,7 @@ import { parseSong, buildSlides, slideMaxLines } from '../public/shared/parser.j
 import { DEMO_SONGS } from './seed.js';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { parseBibleJson, seedBibles } from './bibleimport.js';
 import { makeDecks, convertPresentation } from './decks.js';
 import { makeBackup } from './backup.js';
@@ -25,6 +26,7 @@ import { makeSecurity, safeFetch } from './security.js';
 import { BIBLE_CATALOG } from './biblecatalog.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pkgVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
 export function startServer({ port = Number(process.env.PORT) || 3000, dataDir = process.env.DATA_DIR || path.join(ROOT, 'data') } = {}) {
   const db = openDb(path.join(dataDir, 'louvores.db'));
@@ -147,7 +149,15 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   };
   let deckTimer = null;
   const jsonOf = (t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } };
+  // Corte do vídeo/áudio (início e fim marcados na Mídia): o arquivo original fica intacto, o player respeita o trecho
+  const mediaCuts = () => { try { return JSON.parse(repo.getSetting('media_cuts', '{}')); } catch { return {}; } };
+  function cutOf(url) {
+    const m = String(url || '').match(/^\/media\/([^?#]+)/);
+    const c = m && mediaCuts()[decodeURIComponent(m[1])];
+    return c ? { cutA: +c.a || 0, cutB: +c.b || 0 } : { cutA: 0, cutB: 0 };
+  }
   function setPlayer(p) {
+    if (p?.url) p = { ...p, ...cutOf(p.url) };
     live.player = p ? { volume: live.player?.volume ?? 1, ...p, seq: (live.player?.seq || 0) + 1 } : live.player && { ...live.player, status: 'stopped', seq: live.player.seq + 1 };
   }
   function stopDeckTimer() { clearInterval(deckTimer); deckTimer = null; }
@@ -935,6 +945,15 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     for (const so of io.sockets.sockets.values()) { so.data.ok = !!sec.level(so.request); so.emit('auth', { control: so.data.ok, hasPin: sec.hasPin() }); }
   }
   // Fechar o sistema (atalho "Fechar Projeção" e botão nas Configurações)
+  // Liberar o celular no firewall do Windows (pede permissão de administrador)
+  app.post('/api/system/firewall', wrap((req, res) => {
+    if (process.platform !== 'win32') throw new Error('Só no Windows');
+    const cmd = path.join(ROOT, 'Liberar-celular.cmd');
+    if (!fs.existsSync(cmd)) throw new Error('Arquivo Liberar-celular.cmd não encontrado');
+    spawn('cmd.exe', ['/c', cmd], { detached: true, windowsHide: true, stdio: 'ignore' }).unref();
+    ok(res);
+  }));
+  app.get('/api/system/info', (req, res) => ok(res, { app: process.env.PROJECAO_APP === '1', platform: process.platform, version: pkgVersion }));
   app.post('/api/system/quit', (req, res) => { ok(res); console.log('\n  Sistema fechado pelo atalho.\n'); setTimeout(() => process.exit(0), 300); });
   app.get('/api/security', (req, res) => ok(res, { hasPin: sec.hasPin(), devices: sec.sessionCount(), controlKey: sec.controlKey() }));
   app.put('/api/security/pin', wrap((req, res) => { sec.setPin(req.body.pin); refreshAuth(); ok(res); }));
@@ -1328,14 +1347,33 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   const mediaTitles = () => { try { return JSON.parse(repo.getSetting('media_titles', '{}')); } catch { return {}; } };
   const listMedia = () => {
     const titles = mediaTitles();
+    const cuts = mediaCuts();
     return fs.readdirSync(mediaDir)
       .filter((f) => MEDIA_EXT[(f.split('.').pop() || '').toLowerCase()])
       .map((f) => {
         const st = fs.statSync(path.join(mediaDir, f));
-        return { name: f, title: titles[f] || '', url: '/media/' + encodeURIComponent(f), type: MEDIA_EXT[f.split('.').pop().toLowerCase()], size: st.size, mtime: st.mtimeMs };
+        const cut = cuts[f];
+        return { name: f, title: titles[f] || '', cut: cut ? { a: +cut.a || 0, b: +cut.b || 0 } : null, url: '/media/' + encodeURIComponent(f), type: MEDIA_EXT[f.split('.').pop().toLowerCase()], size: st.size, mtime: st.mtimeMs };
       })
       .sort((a, b) => b.mtime - a.mtime); // mais novos primeiro
   };
+  app.put('/api/media/:name/cut', wrap((req, res) => {
+    const name = path.basename(req.params.name);
+    if (!fs.existsSync(path.join(mediaDir, name))) throw new Error('Arquivo não encontrado');
+    const a = Math.max(0, +req.body.a || 0), b = Math.max(0, +req.body.b || 0);
+    const all = mediaCuts();
+    const prev = all[name] || null;
+    if (!a && !b) delete all[name];
+    else { if (b && b <= a + 0.5) throw new Error('O fim precisa ser depois do início'); all[name] = { a: Math.round(a * 10) / 10, b: Math.round(b * 10) / 10 }; }
+    repo.setSetting('media_cuts', JSON.stringify(all));
+    const put = (v) => { const x = mediaCuts(); if (v) x[name] = v; else delete x[name]; repo.setSetting('media_cuts', JSON.stringify(x)); io.emit('library'); };
+    const next = all[name] || null;
+    pushUndo({ label: 'cortar “' + (mediaTitles()[name] || name) + '”', undo: () => put(prev), redo: () => put(next) });
+    // se esse arquivo está tocando agora, o player já passa a respeitar o corte
+    if (live.player?.url && decodeURIComponent(live.player.url).endsWith('/' + name)) { Object.assign(live.player, cutOf(live.player.url)); live.player.seq++; broadcast(); }
+    io.emit('library');
+    ok(res, next || {});
+  }));
   app.put('/api/media/:name', wrap((req, res) => {
     const t = mediaTitles();
     const n = path.basename(req.params.name);

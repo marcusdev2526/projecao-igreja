@@ -465,7 +465,7 @@
     <details class="ph-more"><summary>Não abriu no celular?</summary>
       <ol>
         <li>Confira se o celular está no <b>mesmo Wi-Fi</b> (não nos dados móveis).</li>
-        <li>O Windows pode estar bloqueando: na pasta do sistema, dê dois cliques em <b>Liberar-celular.cmd</b> e aceite a permissão.</li>
+        <li>O Windows pode estar bloqueando: clique em <button class="btn sm" id="phFirewall">Liberar o celular no Windows</button> e aceite a permissão (é uma vez só).</li>
         <li>Se o computador tiver mais de uma rede, tente os outros endereços: <span id="phUrls"></span></li>
       </ol>
     </details>
@@ -547,6 +547,21 @@
   </div>
   <p class="muted small car-hint">Clique nas imagens na ordem em que devem aparecer.</p>
   <div class="car-grid" id="carGrid"></div>
+</dialog>
+
+<dialog id="cutDlg" class="modal">
+  <div class="modal-h"><h2>Cortar: <span id="cutName"></span></h2><div class="acts"><button class="btn sm" id="cutCancel">Cancelar</button><button class="btn primary sm" id="cutSave">Salvar corte</button></div></div>
+  <div class="cut-body">
+    <div class="cut-pv" id="cutPv"></div>
+    <div class="cut-bar" id="cutBar"><div class="cut-sel" id="cutSel"></div><div class="cut-head" id="cutHead"></div><i class="cut-h a" id="cutHA" title="Arraste: início"></i><i class="cut-h b" id="cutHB" title="Arraste: fim"></i></div>
+    <div class="cut-row">
+      <div class="cut-t"><span>Início</span><b id="cutA">0:00</b><button class="btn sm" id="cutSetA">Marcar início aqui</button></div>
+      <div class="cut-len" id="cutLen"></div>
+      <div class="cut-t"><span>Fim</span><b id="cutB">—</b><button class="btn sm" id="cutSetB">Marcar fim aqui</button></div>
+    </div>
+    <div class="cut-row2"><button class="btn sm" id="cutTry">▶ Ver o trecho cortado</button><button class="btn sm danger" id="cutClear">Tirar o corte</button></div>
+    <p class="muted small">Toque o vídeo e clique em “Marcar início aqui” e “Marcar fim aqui” (ou arraste as alças da barra). O arquivo original não muda: no telão ele começa e termina nos pontos marcados. Funciona sem internet. Ctrl+Z desfaz.</p>
+  </div>
 </dialog>
 
 <dialog id="audioDlg" class="modal">
@@ -634,7 +649,7 @@
     <div class="sec-acts"><button class="btn sm" id="sdRotate">Gerar chave nova</button><span class="muted small">A chave nova invalida os botões já configurados.</span></div>
     <h3 class="st-h" style="margin-top:14px">Sistema</h3>
     <label class="chk"><input type="checkbox" id="introOn"> Animação de abertura (logo da igreja se montando ao abrir o sistema)</label> <button class="btn sm" id="introSee">Ver agora</button>
-    <div class="sec-acts"><button class="btn sm danger" id="sysQuit">Fechar o sistema</button><span class="muted small">Desliga o servidor (o telão e os celulares param). Para abrir de novo, use o atalho "Projeção Igreja".</span></div>
+    <div class="sec-acts"><button class="btn sm danger" id="sysQuit">Fechar o sistema</button><span class="muted small">Desliga o servidor (o telão e os celulares param). Para abrir de novo, use o ícone "Projeção ADPC".</span></div>
     </div>
     <h3 class="st-h" style="margin-top:14px">Inteligência artificial (opcional)</h3>
     <p class="muted small">Usada para <b>traduzir</b> letras para o inglês e para sugerir a <b>palavra-chave</b> com mais precisão. Sem a chave, o "Destacar palavras" usa a sugestão automática do próprio sistema, sem internet.</p>

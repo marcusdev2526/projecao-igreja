@@ -245,7 +245,7 @@ export function initExtras(ctx) {
   try { $('introOn').checked = localStorage.getItem('introOff') !== '1'; } catch {}
   $('introOn').onchange = () => { try { localStorage.setItem('introOff', $('introOn').checked ? '0' : '1'); } catch {} };
   $('introSee').onclick = () => { try { sessionStorage.removeItem('introSeen'); localStorage.setItem('introOff', '0'); } catch {} location.reload(); };
-  $('sysQuit').onclick = async () => { if (!confirm('Fechar o sistema agora? O telão e os celulares vão parar.')) return; await api('/api/system/quit', { method: 'POST' }).catch(() => {}); document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font:600 18px Inter,sans-serif;color:#aab">Sistema fechado. Para abrir de novo, use o atalho “Projeção Igreja”.</div>'; };
+  $('sysQuit').onclick = async () => { if (!confirm('Fechar o sistema agora? O telão e os celulares vão parar.')) return; await api('/api/system/quit', { method: 'POST' }).catch(() => {}); document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font:600 18px Inter,sans-serif;color:#aab">Sistema fechado. Para abrir de novo, use o ícone “Projeção ADPC”.</div>'; };
   $('sdRotate').onclick = async () => { if (!confirm('Gerar chave nova? Os botões do Stream Deck já configurados param de funcionar.')) return; await api('/api/security/rotate-control', { method: 'POST' }); loadSecurity(); };
   $('obsCopy').onclick = () => { navigator.clipboard?.writeText($('obsUrl').textContent); toast('Endereço copiado'); };
 }

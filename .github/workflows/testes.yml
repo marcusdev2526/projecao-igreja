@@ -7,6 +7,9 @@ on:
 # o robô dos testes só pode ler o código (não consegue alterar nada no repositório)
 permissions:
   contents: read
+env:
+  # os testes não precisam baixar o Electron (só o instalador usa)
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 jobs:
   testes:
     runs-on: ubuntu-latest

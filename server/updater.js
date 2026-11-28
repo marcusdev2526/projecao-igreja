@@ -87,6 +87,9 @@ export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...
     } catch {
       return 'sem-testes';
     }
+    // só conta os testes (o robô que monta o instalador .exe não trava a atualização)
+    const t = runs.filter((x) => /^testes$/i.test(x.name || ''));
+    if (t.length) runs = t;
     if (!runs.length) return 'sem-testes';
     if (runs.some((x) => x.status !== 'completed')) return 'rodando';
     if (runs.some((x) => !['success', 'skipped', 'neutral'].includes(x.conclusion))) return 'falhou';
@@ -107,6 +110,15 @@ export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...
     const top = (zip.getEntries()[0]?.entryName || '').split('/')[0];
     if (!top.endsWith(latest.sha.slice(0, 7)) && !top.endsWith(latest.sha)) throw new Error('O pacote baixado não confere com a versão esperada. Atualização cancelada.');
     const pkgBefore = readJson(path.join(root, 'package.json'));
+    // no aplicativo instalado (Setup.exe) não dá para baixar bibliotecas novas: aí precisa do instalador novo
+    if (process.env.PROJECAO_APP === '1') {
+      const pe = zip.getEntries().find((e) => e.entryName.split('/').slice(1).join('/') === 'package.json');
+      let pkgNew = null;
+      try { pkgNew = JSON.parse(pe.getData().toString('utf8')); } catch {}
+      if (pkgNew && JSON.stringify(pkgBefore?.dependencies || {}) !== JSON.stringify(pkgNew.dependencies || {})) {
+        throw new Error('Esta versão traz peças novas e precisa do instalador novo: baixe o “Projecao-ADPC-Setup” mais recente na página de Releases do GitHub e instale por cima (seus dados ficam).');
+      }
+    }
     let files = 0;
     for (const e of zip.getEntries()) {
       if (e.isDirectory) continue;

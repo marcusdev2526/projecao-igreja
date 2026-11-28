@@ -1,16 +1,17 @@
 {
   "name": "projecao-igreja",
-  "version": "1.0.0",
-  "description": "Sistema de projeção de letras para a igreja (PT/EN)",
+  "version": "2.0.0",
+  "description": "Projeção ADPC — sistema de projeção de letras, Bíblia e mídia para a igreja (PT/EN)",
   "main": "electron/main.js",
   "scripts": {
     "test": "node --test --test-force-exit test/*.test.js",
     "start": "node launcher.js",
-    "app": "electron electron/main.js",
-    "test:e2e": "node test/e2e.mjs"
+    "app": "electron .",
+    "test:e2e": "node test/e2e.mjs",
+    "dist": "electron-builder --win nsis --x64 --publish never"
   },
   "keywords": [],
-  "author": "",
+  "author": "Marcus Victo (FaithTech)",
   "license": "ISC",
   "dependencies": {
     "@fontsource/anton": "^5.3.0",
@@ -34,6 +35,60 @@
     "node": ">=22.13"
   },
   "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0",
     "playwright": "^1.65.1"
+  },
+  "build": {
+    "appId": "br.org.adpcmacae.projecao",
+    "productName": "Projeção ADPC",
+    "copyright": "ADPC Macaé",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "**/*",
+      "!test/**",
+      "!data/**",
+      "!dist/**",
+      "!.github/**",
+      "!windows/**",
+      "!Instalar.cmd",
+      "!iniciar.bat",
+      "!*.md",
+      "!package-lock.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "ProjecaoADPC"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Projeção ADPC",
+      "uninstallDisplayName": "Projeção ADPC",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "artifactName": "Projecao-ADPC-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
   }
 }

@@ -658,6 +658,7 @@ $('phoneBtn').onclick = async () => {
   $('phone').showModal();
 };
 $('phClose').onclick = () => $('phone').close();
+$('phFirewall').onclick = async () => { try { await api('/api/system/firewall', { method: 'POST' }); toast('Aceite a permissão do Windows que vai aparecer'); } catch (e) { toast(e.message); } };
 
 // Temas
 function renderThemeGallery() {

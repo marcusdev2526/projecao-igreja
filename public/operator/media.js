@@ -13,6 +13,7 @@ const ICONS = {
   play: '<path d="M7 5v14l12-7z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   pin: '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/>',
 };
@@ -114,6 +115,7 @@ export function initMedia(ctx) {
           <div class="info"><div class="t">${esc(pretty(m))}</div><div class="a"><i class="tdot t-${m.type}"></i>${m.type === 'audio' ? 'Playback' : TYPE_LABEL[m.type]} · ${size(m.size)} · ${when(m.mtime)}</div></div>
           ${sideSel ? '' : `<button class="mini" data-act="show" title="Mostrar agora no telão">${icon('play')}</button>
           ${m.type !== 'audio' ? `<button class="mini" data-act="poster" title="Usar como cartaz">${icon('pin')}</button>` : ''}
+          ${m.type !== 'image' ? `<button class="mini ${m.cut ? 'on' : ''}" data-act="cut" title="${m.cut ? 'Cortado: ' + fmtT(m.cut.a) + ' a ' + (m.cut.b ? fmtT(m.cut.b) : 'fim') + ' · clique para mudar' : 'Cortar (começo e fim)'}">${icon('cut')}</button>` : ''}
           <button class="mini" data-act="add" title="Adicionar ao culto">${icon('plus')}</button>
           <button class="mini danger" data-act="del" title="Excluir">${icon('trash')}</button>`}</div>`; };
     const CATS = [['video', 'Vídeos'], ['image', 'Imagens'], ['audio', 'Playbacks']];
@@ -191,6 +193,7 @@ export function initMedia(ctx) {
     const m = media.find((x) => x.name === row.dataset.n);
     const title = pretty(m);
     if (act === 'show') cmd({ type: 'media', url: m.url, mtype: m.type, name: title });
+    if (act === 'cut') return openCut(m);
     if (act === 'poster') { await api('/api/posters', { method: 'POST', body: { names: [m.name] } }); toast('Adicionado aos Cartazes'); }
     if (act === 'add') {
       const svc = getService();
@@ -595,9 +598,77 @@ export function initMedia(ctx) {
         <button class="btn primary" data-b="show">${icon('play')} Mostrar no telão</button>
         <button class="btn" data-b="add">${icon('plus')} Adicionar ao culto</button>
         <button class="btn" data-b="ren">${icon('edit')} Renomear</button>
+        ${m.type !== 'image' ? `<button class="btn" data-b="cut">${icon('cut')} ${m.cut ? 'Corte: ' + fmtT(m.cut.a) + '–' + (m.cut.b ? fmtT(m.cut.b) : 'fim') : 'Cortar'}</button>` : ''}
         <button class="btn danger" data-b="del">${icon('trash')} Excluir</button>
       </div>`;
   }
+  // ---------- Cortar vídeo/áudio (início e fim, sem mexer no arquivo) ----------
+  const fmtT = (t) => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60); const s2 = t - m * 60; return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(s2 % 1 ? 1 : 0); };
+  let cut = null;
+  function openCut(m) {
+    const el = document.createElement(m.type === 'video' ? 'video' : 'audio');
+    el.src = m.url; el.controls = true; el.preload = 'auto';
+    $('cutPv').innerHTML = '';
+    $('cutPv').appendChild(el);
+    $('cutPv').classList.toggle('aud', m.type !== 'video');
+    $('cutName').textContent = pretty(m);
+    cut = { m, el, a: m.cut?.a || 0, b: m.cut?.b || 0, d: 0 };
+    el.addEventListener('loadedmetadata', () => { cut.d = el.duration || 0; if (!cut.b) cut.b = 0; el.currentTime = cut.a; drawCut(); });
+    el.addEventListener('timeupdate', () => { drawCut(); if (cut.trying && cut.b && el.currentTime >= cut.b) { el.pause(); cut.trying = false; } });
+    drawCut();
+    $('cutDlg').showModal();
+  }
+  function drawCut() {
+    if (!cut) return;
+    const d = cut.d || 1, b = cut.b || cut.d;
+    $('cutA').textContent = fmtT(cut.a);
+    $('cutB').textContent = cut.b ? fmtT(cut.b) : (cut.d ? fmtT(cut.d) + ' (fim)' : '—');
+    $('cutLen').textContent = cut.d ? 'Trecho: ' + fmtT(Math.max(0, b - cut.a)) + ' de ' + fmtT(cut.d) : '';
+    const pa = (cut.a / d) * 100, pb = (b / d) * 100;
+    Object.assign($('cutSel').style, { left: pa + '%', width: Math.max(0, pb - pa) + '%' });
+    $('cutHA').style.left = pa + '%';
+    $('cutHB').style.left = pb + '%';
+    $('cutHead').style.left = ((cut.el.currentTime || 0) / d) * 100 + '%';
+  }
+  $('cutSetA').onclick = () => { cut.a = Math.min(cut.el.currentTime, (cut.b || cut.d) - 0.5); drawCut(); };
+  $('cutSetB').onclick = () => { cut.b = Math.max(cut.el.currentTime, cut.a + 0.5); if (cut.d && cut.b >= cut.d - 0.2) cut.b = 0; drawCut(); };
+  $('cutTry').onclick = () => { cut.el.currentTime = cut.a; cut.trying = true; cut.el.play(); };
+  $('cutClear').onclick = () => { cut.a = 0; cut.b = 0; drawCut(); };
+  $('cutCancel').onclick = () => { cut?.el.pause(); $('cutDlg').close(); };
+  $('cutDlg').addEventListener('close', () => { cut?.el.pause(); });
+  $('cutSave').onclick = async () => {
+    try {
+      await api('/api/media/' + encodeURIComponent(cut.m.name) + '/cut', { method: 'PUT', body: { a: cut.a, b: cut.b } });
+      cut.el.pause();
+      $('cutDlg').close();
+      toast(cut.a || cut.b ? `Corte salvo: ${fmtT(cut.a)} até ${cut.b ? fmtT(cut.b) : 'o fim'} · Ctrl+Z desfaz` : 'Corte removido');
+      media = await api('/api/media');
+      if ($('mediaBig').open) renderBig(); else renderMedia();
+    } catch (e) { toast(e.message); }
+  };
+  // arrastar as alças e clicar na barra
+  (() => {
+    const bar = $('cutBar');
+    const tAt = (x) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)) * (cut?.d || 0); };
+    let drag = null;
+    bar.addEventListener('pointerdown', (e) => {
+      if (!cut?.d) return;
+      drag = e.target.id === 'cutHA' ? 'a' : e.target.id === 'cutHB' ? 'b' : 'seek';
+      bar.setPointerCapture(e.pointerId);
+      move(e);
+    });
+    const move = (e) => {
+      if (!drag) return;
+      const t = tAt(e.clientX);
+      if (drag === 'a') cut.a = Math.min(t, (cut.b || cut.d) - 0.5);
+      else if (drag === 'b') { cut.b = Math.max(t, cut.a + 0.5); if (cut.b >= cut.d - 0.2) cut.b = 0; }
+      if (drag !== 'seek') cut.el.currentTime = drag === 'a' ? cut.a : (cut.b || cut.d) - 0.05;
+      else cut.el.currentTime = t;
+      drawCut();
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', () => { drag = null; });
+  })();
   $('mediaExpand').onclick = openBig;
   $('mbClose').onclick = () => { $('mbSide').querySelectorAll('video,audio').forEach((v) => v.pause()); $('mediaBig').close(); loadMedia(); };
   $('mbFilter').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; mbFilter = b.dataset.f; $('mbFilter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderBig(); };
@@ -660,6 +731,7 @@ export function initMedia(ctx) {
       await openService(svc.id);
       toast('Adicionado ao culto');
     }
+    if (b === 'cut') return openCut(m);
     if (b === 'ren') {
       const t = prompt('Nome da mídia:', pretty(m));
       if (t == null) return;
