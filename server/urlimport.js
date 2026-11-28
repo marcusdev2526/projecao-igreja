@@ -150,14 +150,53 @@ async function searchOvh(q, fetchImpl) {
   return (j.data || []).slice(0, 8).map((d) => ({ source: 'lyrics.ovh', title: d.title, artist: d.artist?.name || '', url: `ovh:${d.artist?.name || ''}|${d.title}` }));
 }
 
+// Busca por um TRECHO da letra (ex.: um verso do meio da música): procura páginas do Letras.mus.br
+// num buscador da web e devolve as músicas encontradas.
+const slugName = (s) => decodeURIComponent(s || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+const htmlText = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&nbsp;/g, ' ').trim();
+export function letrasLinksFromHtml(html) {
+  const out = [];
+  const seen = new Set();
+  const re = /<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    let href = m[1].replace(/&amp;/g, '&');
+    const ud = href.match(/[?&]uddg=([^&]+)/);
+    if (ud) href = decodeURIComponent(ud[1]);
+    const u = href.match(/^https?:\/\/(?:www\.)?letras\.mus\.br\/([a-z0-9-]+)\/([a-z0-9-]+)\/?(?:[#?].*)?$/i);
+    if (!u || /^(traducao|letras|top[a-z-]*|mais-acessadas|estilos|blog|aulas|cifras?|playlists?|radio)$/i.test(u[1])) continue;
+    const url = `https://www.letras.mus.br/${u[1]}/${u[2]}/`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const parts = htmlText(m[2]).replace(/\s*[-|]\s*LETRAS\.MUS\.BR.*$/i, '').split(/\s+-\s+/);
+    const title = (parts[0] && parts[0].length < 90 ? parts[0] : '') || slugName(u[2]);
+    const artist = parts[1] || slugName(u[1]);
+    out.push({ source: 'Letras.mus.br · pela letra', title, artist, url, byLyric: true });
+  }
+  return out;
+}
+async function searchByLyric(q, fetchImpl) {
+  const query = 'site:letras.mus.br ' + q;
+  const pages = await Promise.allSettled([
+    getText('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query), 9000, fetchImpl),
+    getText('https://www.bing.com/search?setlang=pt-BR&q=' + encodeURIComponent(query), 9000, fetchImpl),
+  ]);
+  const seen = new Set();
+  return pages.flatMap((p) => (p.status === 'fulfilled' ? letrasLinksFromHtml(p.value) : []))
+    .filter((r) => (seen.has(r.url) ? false : seen.add(r.url))).slice(0, 8);
+}
+
 export async function searchLyricsOnline(q, { fetchImpl = fetch } = {}) {
   q = String(q || '').trim();
   if (q.length < 2) return [];
-  const [a, b] = await Promise.allSettled([searchLetras(q, fetchImpl), searchOvh(q, fetchImpl)]);
-  const out = [...(a.status === 'fulfilled' ? a.value : []), ...(b.status === 'fulfilled' ? b.value : [])];
+  // 4 palavras ou mais parece trecho de letra: também procura pela letra
+  const lyricLike = q.split(/\s+/).length >= 4;
+  const [a, b, c] = await Promise.allSettled([searchLetras(q, fetchImpl), searchOvh(q, fetchImpl), lyricLike ? searchByLyric(q, fetchImpl) : Promise.resolve([])]);
+  const val = (x) => (x.status === 'fulfilled' ? x.value : []);
+  const out = lyricLike ? [...val(c), ...val(a), ...val(b)] : [...val(a), ...val(b)];
   if (!out.length && a.status === 'rejected' && b.status === 'rejected') throw new Error('Não consegui buscar na internet (sem conexão ou sites fora do ar)');
   const seen = new Set();
-  return out.filter((r) => { const k = (r.title + '|' + r.artist).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 15);
+  return out.filter((r) => { const k = (r.title + '|' + r.artist).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 18);
 }
 
 // Baixa a letra de um resultado da busca (link de página ou ovh:artista|título)

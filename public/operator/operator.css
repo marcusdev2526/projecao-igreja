@@ -1704,3 +1704,9 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .sel-bar .btn.sm { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 /* listas: a linha que está saindo por cima some suave (não parece "cortada") */
 #songList, #itemList { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); padding-top: 8px; }
+/* busca na internet: o que já está na biblioteca e o que acabou de baixar */
+.badge.ok { background: rgba(62, 207, 142, .16); color: #3ecf8e; border: 0; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; vertical-align: 1px; }
+.web-row.have { opacity: .9; }
+.web-row.have .t { color: var(--text); }
+.song.just-in { box-shadow: inset 3px 0 0 #3ecf8e; background: rgba(62, 207, 142, .07); }
+.song.just-in .t::after { content: 'baixado agora'; margin-left: 8px; font-size: 10.5px; font-weight: 600; color: #3ecf8e; }

@@ -95,11 +95,23 @@ function webBlock(q) {
   if (webBusy) return `<div class="web-box"><div class="web-h">${WEB_ICON}Buscando “${esc(q)}” na internet…</div><div class="web-load"><i></i><i></i><i></i></div></div>`;
   if (webRes && webQ === q) {
     return `<div class="web-box"><div class="web-h">${WEB_ICON}Na internet <span>${webRes.length} resultado${webRes.length === 1 ? '' : 's'}</span></div>` +
-      (webRes.length ? webRes.map((r, i) => `<div class="web-row" data-w="${i}"><div class="info"><div class="t">${esc(r.title)}</div><div class="a">${esc(r.artist || '—')} · <em>${esc(r.source)}</em></div></div>
-        <button class="btn sm" data-wact="imp" title="Importar e conferir a letra">Importar</button><button class="btn sm primary" data-wact="svc" title="Importar e já colocar no culto">+ Culto</button></div>`).join('')
-        : '<div class="empty">Nada encontrado. Tente com o nome do cantor, ex.: “Santo és Fernandinho”.</div>') + '</div>';
+      (webRes.length ? webRes.map((r, i) => {
+        const have = webHave(r);
+        return `<div class="web-row ${have ? 'have' : ''}" data-w="${i}"><div class="info"><div class="t">${esc(r.title)}${have ? ' <span class="badge ok">✓ na biblioteca</span>' : ''}</div><div class="a">${esc(r.artist || '—')} · <em>${esc(r.source)}</em></div></div>
+        ${have ? `<button class="btn sm" data-wact="open" title="Abrir a letra">Abrir</button><button class="btn sm primary" data-wact="svc" title="Colocar no culto">+ Culto</button>`
+          : `<button class="btn sm" data-wact="imp" title="Baixar para a biblioteca">Importar</button><button class="btn sm primary" data-wact="svc" title="Baixar e já colocar no culto">+ Culto</button>`}</div>`;
+      }).join('')
+        : '<div class="empty">Nada encontrado. Tente com o nome do cantor, ex.: “Santo és Fernandinho”, ou um trecho da letra.</div>') + '</div>';
   }
   return `<button class="web-btn" id="webSearchBtn">${WEB_ICON}<span>Buscar <b>“${esc(q)}”</b> na internet</span><small>Letras.mus.br e outros</small></button>`;
+}
+// já está na biblioteca? (importado agora, ou mesmo título e cantor)
+const imported = new Map(); // link → id do louvor
+let libIndex = new Map();
+const normKey = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function webHave(r) {
+  if (imported.has(r.url)) return imported.get(r.url);
+  return libIndex.get(normKey(r.title) + '|' + normKey(r.artist)) || null;
 }
 async function webSearch(q) {
   webQ = q; webBusy = true; webRes = null; loadSongs(true);
@@ -136,6 +148,7 @@ async function loadSongs(keepWeb = false) {
   if (tagFilter === '@sug') list = list.filter((s) => s.plays > 0 && daysSince(s.last_played) > 60).sort((a, b) => b.plays - a.plays || daysSince(b.last_played) - daysSince(a.last_played));
   else if (tagFilter) list = list.filter((s) => tagsOf(s).includes(tagFilter));
   if (!keepWeb && q !== webQ) { webRes = null; webBusy = false; }
+  list.forEach((x) => libIndex.set(normKey(x.title) + '|' + normKey(x.artist), x.id));
   $('songCount').textContent = `${list.length} louvor${list.length === 1 ? '' : 'es'}`;
   $('songList').innerHTML = (list.length
     ? list.map((s) => `<div class="song" draggable="true" data-id="${s.id}" title="Duplo clique: projetar agora · arraste para o telão ou para o culto">
@@ -148,7 +161,10 @@ async function loadSongs(keepWeb = false) {
   paintSongSel();
   // Sem resultado aqui: já procura na internet sozinho
   clearTimeout(webT);
-  if (!tagFilter && !list.length && q.length >= 3 && !webBusy && !(webRes && webQ === q)) webT = setTimeout(() => { if ($('search').value.trim() === q) webSearch(q); }, 500);
+  // busca na internet sozinha (mesmo achando aqui): outras versões, outros cantores, ou pelo trecho da letra
+  if (!tagFilter && q.length >= 3 && !(webBusy && webQ === q) && !(webRes && webQ === q)) webT = setTimeout(() => { if ($('search').value.trim() === q) webSearch(q); }, list.length ? 700 : 400);
+  // o que acabou de ser baixado fica marcado
+  document.querySelectorAll('#songList .song').forEach((el) => el.classList.toggle('just-in', justIn.has(+el.dataset.id)));
 }
 $('songList').addEventListener('click', async (e) => {
   if (e.target.closest('#webSearchBtn')) return webSearch($('search').value.trim());
@@ -156,15 +172,35 @@ $('songList').addEventListener('click', async (e) => {
   if (!b) return;
   const r = webRes?.[+b.closest('.web-row').dataset.w];
   if (!r) return;
+  const have = webHave(r);
+  if (b.dataset.wact === 'open' && have) return openEditor(have);
+  if (b.dataset.wact === 'svc' && have) return addSongToService(have);
   b.disabled = true; const old = b.textContent; b.textContent = 'Baixando…';
   try {
     const j = await api('/api/lyrics/import', { method: 'POST', body: { url: r.url } });
-    toast(j.existed ? 'Esse louvor já estava na biblioteca' : 'Letra importada');
-    $('search').value = r.title; webRes = null; await loadSongs();
+    imported.set(r.url, j.id);
+    justIn.add(j.id);
+    // continua na mesma busca: o louvor aparece em cima (na biblioteca) e a lista da internet fica, marcada
+    await loadSongs(true);
+    if (!document.querySelector(`#songList .song[data-id="${j.id}"]`)) await pinSong(j.id);
+    document.querySelector(`#songList .song[data-id="${j.id}"]`)?.scrollIntoView({ block: 'nearest' });
     if (b.dataset.wact === 'svc') await addSongToService(j.id);
-    else openEditor(j.id);
+    else toast(j.existed ? 'Esse louvor já estava na biblioteca' : `“${r.title}” baixado para a biblioteca`);
   } catch (err) { toast(err.message || 'Não consegui importar'); b.disabled = false; b.textContent = old; }
 });
+const justIn = new Set();
+// louvor baixado que não bate com a busca (ex.: buscou por um trecho): mostra em cima mesmo assim
+async function pinSong(id) {
+  const s = await getSong(id).catch(() => null);
+  if (!s) return;
+  const lst = $('songList');
+  const div = document.createElement('div');
+  div.className = 'song just-in';
+  div.draggable = true;
+  div.dataset.id = id;
+  div.innerHTML = `<div class="info"><div class="t">${esc(s.title)}</div><div class="a">${esc(s.artist || '')} · baixado agora</div></div><button class="mini" data-act="edit" title="Editar">✎</button><button class="mini" data-act="add" title="Adicionar ao culto">＋</button>`;
+  lst.prepend(div);
+}
 let searchT;
 $('search').oninput = () => { clearTimeout(searchT); searchT = setTimeout(loadSongs, 150); };
 // Seleção de vários louvores: Ctrl+clique soma, Shift+clique pega o intervalo; arraste qualquer um selecionado para levar todos

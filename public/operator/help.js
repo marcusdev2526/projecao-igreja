@@ -56,11 +56,17 @@ const TOURS = [
     { sel: '#liveNav', t: 'Controle do telão', d: 'Botões ◀ ▶ e um atalho para cada trecho da letra que está no ar.' },
     { sel: '#prepGo', t: 'Jogar no telão (Enter)', d: 'Quando estiver pronto, solta o que preparou e o telão volta ao normal. Vídeo ou playback preparado já começa tocando, com som.' },
   ], after: () => { if (document.body.classList.contains('is-frozen')) document.getElementById('freezeBtn')?.click(); }, cleanup: true },
-  { id: 'biblia', icon: '📖', title: 'Bíblia', desc: 'Achar e projetar versículos', steps: [
+  { id: 'biblia', icon: '📖', title: 'Bíblia', desc: 'Achar e projetar versículos, versões e leitura no culto', steps: [
     { sel: '#srcTabs [data-src="biblia"]', do: tab('biblia'), t: 'Busca rápida', d: 'Na aba Bíblia da direita, digite a referência: “jo 3 16”, “sl 23”, “rm 8 28-30”.' },
     { sel: '#viewSeg [data-view="biblia"]', click: true, t: 'Bíblia completa', d: 'Tela própria com todos os livros, capítulos e versículos.', after: view('biblia') },
-    { sel: '.bv-search', do: view('biblia'), t: 'Digite a referência', d: 'Ou clique no livro, no capítulo e no versículo.' },
-    { sel: '.bv-left', do: view('biblia'), t: 'Versões', d: 'Escolha a versão principal e a tradução. “＋ Baixar mais versões…” instala outras (ARC, NVI, KJV…).' },
+    { sel: '#bvQ', do: view('biblia'), type: 'jo 3 16', t: 'Digite a referência', d: 'Ex.: “jo 3 16”, “sl 23”, “1co 13:4-7”. Enter projeta. Também aceita palavras: “amor paciente”. Dica: comece a digitar em qualquer lugar desta tela que vai para a busca.' },
+    { sel: '#bvBooks', do: view('biblia'), t: 'Ou clique no livro', d: 'As cores separam: Lei, Históricos, Poéticos, Profetas, Evangelhos, Cartas…' },
+    { sel: '#bvChaps', do: view('biblia'), t: 'Capítulo', d: 'Depois do livro, escolha o capítulo.' },
+    { sel: '#bvVerses', do: view('biblia'), t: 'Versículo', d: 'Clique no versículo: ele vai para o telão. ← → passam para o próximo.' },
+    { sel: '.bv-vers', do: view('biblia'), t: 'Versão, tradução e quantos por slide', d: 'Principal (ex.: Bíblia Livre), tradução embaixo (ex.: KJV em inglês) e 1, 2 ou 3 versículos por slide.' },
+    { sel: '#bvList', do: view('biblia'), t: 'Capítulo inteiro', d: 'Aqui aparece o capítulo para ler junto. Clique num versículo para projetar; ☆ marca favorito.' },
+    { sel: '#bvAdd', do: view('biblia'), t: '+ Culto', d: 'Guarda a leitura na Projeção para a hora certa.' },
+    { sel: '#bvFavBtn', do: view('biblia'), t: 'Favoritos e histórico', d: 'Os versículos marcados e os últimos que foram projetados.' },
     { sel: '#viewSeg [data-view="inicio"]', do: view('biblia'), click: true, t: 'Voltar ao Início', d: 'O versículo continua no telão.', after: view('inicio') },
   ] },
   { id: 'video', icon: '🎬', title: 'Vídeos, imagens e playback', desc: 'Enviar arquivos e controlar o vídeo', do: view('inicio'), steps: [
@@ -72,10 +78,12 @@ const TOURS = [
     { sel: '#playerBar', t: 'Player', d: 'Com vídeo no telão aparece aqui: play/pausa, linha do tempo, volume e o que fazer ao terminar.' },
   ], after: tab('louvores') },
   { id: 'celular', icon: '📱', title: 'Controlar pelo celular', desc: 'Passar slides de qualquer lugar da igreja', steps: [
-    { sel: '#phoneBtn', click: true, t: 'Botão do celular', d: 'Mostra um QR code. Leia com a câmera do celular, no mesmo Wi-Fi: ele já entra controlando, sem senha.' },
+    { sel: '#phoneBtn', click: true, t: 'Botão do celular', d: 'Vamos abrir o QR code.', after: openDlg('phone', '#phoneBtn') },
+    { sel: '#qr', do: openDlg('phone', '#phoneBtn'), t: 'Leia com a câmera', d: 'No mesmo Wi-Fi deste computador. O celular já entra controlando, sem senha: passa slide, tela preta, Bíblia, playback.' },
+    { sel: '#phone .ph-more', do: openDlg('phone', '#phoneBtn'), t: 'Não abriu?', d: 'Confira o Wi-Fi e rode o Liberar-celular.cmd (libera o firewall do Windows) uma vez.', after: closeDlg('phone') },
     { sel: '#settingsBtn', t: 'PIN (opcional)', d: 'Em Configurações › Segurança você cria um PIN para quem não puder ler o QR.' },
-    { sel: '#reqBtn', t: 'Pedidos pelo celular', d: 'QR para o ministro de louvor montar a lista do culto pelo celular.' },
-  ] },
+    { sel: '#reqBtn', do: closeDlg('phone'), t: 'Pedidos pelo celular', d: 'QR para o ministro de louvor montar a lista do culto pelo celular.' },
+  ], after: closeDlg('phone'), cleanup: true },
   { id: 'aparencia', icon: '🎨', title: 'Temas e aparência', desc: 'Fundo do telão e cores do painel', steps: [
     { sel: '#themeBtn', click: true, t: 'Tema do telão', d: 'Fundos animados, cenas ilustradas, ADPC, Gravura… Também dá para criar o seu.' },
     { sel: '#lightBtn', t: 'Aparência do painel', d: 'Preto, Grafite ou três claros (ADPC, areia, gelo). Vale só para este computador.' },
@@ -157,6 +165,70 @@ const TOURS = [
     { sel: '#histBtn', t: 'Histórico', d: 'O que foi cantado em cada culto e quantas vezes.' },
     { sel: '#focusBtn', t: 'Modo culto', d: 'Esconde o que não é usado durante o culto para não errar.' },
   ] },
+  { id: 'projecao', icon: '📋', title: 'Projeção: a lista do culto', desc: 'Ordem, seleção de vários, tirar, desfazer e blocos', do: view('inicio'), steps: [
+    { sel: '.col-title', t: 'Projeção', d: 'Esta coluna é a ordem do culto: tudo o que vai para o telão, de cima para baixo. Ao lado aparece quantos itens tem.' },
+    { sel: '#serviceSel', t: 'Qual culto', d: 'Escolha o culto que está montando ou projetando. Cada culto guarda a própria lista.' },
+    { sel: '#itemList .item:not(.block)', click: true, t: 'Clique num item', d: 'Os trechos dele aparecem no centro. Dois cliques: vai direto para o telão.' },
+    { sel: '#itemList .item:not(.block) .kb', t: 'O símbolo diz o que é', d: 'Azul = letra · roxo = playback · vermelho = vídeo · verde = imagem · dourado = Bíblia · ciano = aviso · rosa = sequência · laranja = slides.' },
+    { sel: '#itemList', t: 'Mudar a ordem', d: 'Clique, segure e arraste o item para cima ou para baixo.' },
+    { sel: '#itemList', t: 'Selecionar vários (igual Excel)', d: 'Ctrl+clique soma um por um.\nShift+clique pega do primeiro até o clicado.\nCtrl+A pega todos.\nOu clique num espaço vazio (ou segure Shift) e arraste um retângulo por cima dos itens.' },
+    { sel: '#itemList', t: 'Tirar os selecionados', d: 'Aparece uma barra azul em cima da lista: “Tirar” (ou a tecla Delete) remove todos de uma vez. Errou? Ctrl+Z traz de volta.' },
+    { sel: '#addBlockBtn', t: 'Guardar como bloco pronto', d: 'Na mesma barra, “Salvar bloco pronto” guarda os itens selecionados (ex.: louvores da quarta) para colocar em outro culto com 1 clique.' },
+    { sel: '#addTextBtn', t: '+ Aviso', d: 'Um texto livre no meio do culto (boas-vindas, agenda, aniversariantes).' },
+  ] },
+  { id: 'culto', icon: '➕', title: 'Criar um culto novo', desc: 'Nome, data e começar de um modelo', do: view('inicio'), steps: [
+    { sel: '#newServiceBtn', click: true, t: '+ Culto', d: 'Cria a lista de um culto novo. Vamos abrir a janela.', after: openDlg('newSvcDlg', '#newServiceBtn') },
+    { sel: '#nsTitle', do: openDlg('newSvcDlg', '#newServiceBtn'), type: 'Culto de quarta', t: 'Nome', d: 'Ex.: “Culto de quarta”, “Congresso de jovens — 1º dia”.' },
+    { sel: '#nsDate', do: openDlg('newSvcDlg', '#newServiceBtn'), t: 'Data', d: 'Já vem com o próximo domingo. Mude se for outro dia.' },
+    { sel: '#nsTpl', do: openDlg('newSvcDlg', '#newServiceBtn'), t: 'Começar de um modelo', d: '“Culto em branco” ou um modelo salvo: o culto já nasce com os louvores, vídeos e avisos de sempre.' },
+    { sel: '#nsSaveTpl', do: openDlg('newSvcDlg', '#newServiceBtn'), t: 'Salvar o culto atual como modelo', d: 'Gostou de como ficou o culto de hoje? Salve como modelo e repita na próxima semana.' },
+    { sel: '#nsGo', do: openDlg('newSvcDlg', '#newServiceBtn'), click: true, t: 'Criar', d: 'Cria e já abre o culto novo. (Neste passo a passo nada é criado.)' },
+  ], after: closeDlg('newSvcDlg'), cleanup: true },
+  { id: 'louvores', icon: '🎵', title: 'Buscar louvor (e na internet)', desc: 'Biblioteca, internet, trecho da letra e seleção de vários', do: () => { view('inicio')(); tab('louvores')(); }, steps: [
+    { sel: '#search', type: 'Não seremos abalados', t: 'Digite o nome', d: 'Título, cantor ou um pedaço da letra. A lista da biblioteca filtra na hora.' },
+    { sel: '#songList', t: 'Internet junto, sozinha', d: 'Embaixo aparece “Na internet” com as versões de outros cantores. Não precisa clicar em nada: ela busca sozinha.' },
+    { sel: '#songList', t: 'Lembra só de um verso?', d: 'Digite 4 palavras ou mais de qualquer parte da letra (até da última estrofe): o sistema procura também pela letra.' },
+    { sel: '#songList', t: 'Importar ou + Culto', d: '“Importar” baixa para a biblioteca. “+ Culto” baixa e já coloca no culto (o inglês é traduzido sozinho). O que já está baixado aparece com ✓ na biblioteca.' },
+    { sel: '#tagRow', t: 'Filtros', d: 'Etiquetas (Ceia, Jovens…) e “Sugestões”: louvores que a igreja canta mas não aparecem há mais de 2 meses.' },
+    { sel: '#songList', t: 'Escolher vários', d: 'Ctrl+clique ou Shift+clique em vários louvores e arraste um deles: vão todos para o culto. Ou use “+ Adicionar ao culto” na barra azul.' },
+  ], after: () => { const i = document.getElementById('search'); if (i) { i.value = ''; i.dispatchEvent(new Event('input')); } } },
+  { id: 'blocos', icon: '🧩', title: 'Blocos e blocos prontos', desc: 'Partes do culto com tempo, e conjuntos que se repetem', do: view('inicio'), steps: [
+    { sel: '#addBlockBtn', click: true, t: '+ Bloco', d: 'Abre a janela de blocos.', after: openDlg('blockDlg', '#addBlockBtn') },
+    { sel: '#blkGrid', do: openDlg('blockDlg', '#addBlockBtn'), t: 'Blocos do culto', d: 'Abertura, Louvor, Palavra… Cada um tem um tempo previsto. Os itens embaixo dele fazem parte do bloco, e o relógio avisa se estourar.' },
+    { sel: '#blkTpls', do: openDlg('blockDlg', '#addBlockBtn'), t: 'Blocos prontos', d: 'Conjuntos que se repetem: “Quarta-feira”, “Congresso de jovens”. Um clique coloca o bloco com letras, playbacks, vídeos e cartazes no fim do culto.' },
+    { sel: '.blk-how', do: openDlg('blockDlg', '#addBlockBtn'), t: 'Como criar um bloco pronto', d: '1. Na Projeção, selecione os itens (Ctrl/Shift+clique ou arrastando).\n2. Clique em “Salvar bloco pronto” e dê um nome.\nOu passe o mouse num bloco do culto e clique no ⤓.' },
+  ], after: closeDlg('blockDlg'), cleanup: true },
+  { id: 'aviso', icon: '📝', title: 'Escrever um aviso', desc: 'Texto livre com modelos prontos', do: view('inicio'), steps: [
+    { sel: '#addTextBtn', click: true, t: '+ Aviso', d: 'Abre a janela do aviso.', after: () => { if (!document.getElementById('textItem').open) document.getElementById('addTextBtn').click(); } },
+    { sel: '#txTpl', do: () => { if (!document.getElementById('textItem').open) document.getElementById('addTextBtn').click(); }, t: 'Modelos', d: 'Boas-vindas, Agenda, Aniversariantes e Ofertas já vêm escritos. Clique e só troque os nomes.' },
+    { sel: '#txText', type: 'Bem-vindos à *ADPC*\n\nQue bom ter você aqui!', t: 'Escreva', d: 'Linha em branco = próximo slide. *PALAVRA* fica grande e em destaque.' },
+    { sel: '#txSave', click: true, t: 'Salvar', d: 'O aviso entra na Projeção. Clique nele para mostrar no telão. (Neste passo a passo nada é salvo.)' },
+  ], after: closeDlg('textItem'), cleanup: true },
+  { id: 'cartazes', icon: '🖼️', title: 'Cartaz fixo', desc: 'A arte que fica no telão entre os momentos', do: () => { view('inicio')(); tab('cartazes')(); }, steps: [
+    { sel: '#srcTabs [data-src="cartazes"]', click: true, t: 'Aba Cartazes', d: 'As artes do evento (tema do congresso, série de mensagens).' },
+    { sel: '#postersPane [data-pick="poster"]', t: '+ Enviar', d: 'Imagem, vídeo ou PDF (cada página vira um cartaz).' },
+    { sel: '#posterList', t: 'Fixar', d: 'Clique num cartaz para fixar e mostrar.' },
+    { sel: '#baseBtn', t: 'Voltar ao cartaz (Esc)', d: 'A qualquer momento, Esc (ou este botão) volta o telão para o cartaz fixo.' },
+  ], after: tab('louvores') },
+  { id: 'escala', icon: '👥', title: 'Escala do culto', desc: 'Quem dirige, prega, ministra e opera', do: view('inicio'), steps: [
+    { sel: '#scaleBtn', click: true, t: 'Escala', d: 'Abre a escala deste culto.', after: openDlg('scaleDlg', '#scaleBtn') },
+    { sel: '#scaleDlg [data-k="dirigente"]', do: openDlg('scaleDlg', '#scaleBtn'), t: 'Preencha os nomes', d: 'Dirigente, pregador, ministro de louvor, operador e banda.' },
+    { sel: '#scaleDlg [data-k="obs"]', do: openDlg('scaleDlg', '#scaleBtn'), t: 'Recado para a equipe', d: 'Aparece no retorno do palco junto com a lista dos louvores.' },
+    { sel: '#scSave', do: openDlg('scaleDlg', '#scaleBtn'), t: 'Salvar', d: '(Neste passo a passo nada é salvo.)' },
+  ], after: closeDlg('scaleDlg'), cleanup: true },
+  { id: 'pedidos', icon: '🙋', title: 'Pedidos pelo celular', desc: 'O ministro de louvor monta a lista pelo celular', do: view('inicio'), steps: [
+    { sel: '#reqBtn', click: true, t: 'Pedidos pelo celular', d: 'Mostra um QR para o ministro de louvor.', after: openDlg('qrDlg', '#reqBtn') },
+    { sel: '#qrDlg img', do: openDlg('qrDlg', '#reqBtn'), t: 'Ele lê o QR', d: 'No mesmo Wi-Fi. Ele busca os louvores pelo celular e adiciona direto neste culto.' },
+    { sel: '#itemList', do: closeDlg('qrDlg'), t: 'Os pedidos chegam aqui', d: 'Cada louvor pedido entra na Projeção com aviso na tela. O QR só vale para este culto.' },
+  ], after: closeDlg('qrDlg'), cleanup: true },
+  { id: 'idioma', icon: '🌎', title: 'Português e inglês', desc: 'Letra com tradução no telão', steps: [
+    { sel: '#modes', t: 'Idioma no telão', d: 'PT = só português · PT + EN = português com o inglês embaixo · EN = só inglês · EN + PT = inglês em cima.' },
+    { sel: '#modes', t: 'De onde vem o inglês', d: 'Louvor importado é traduzido sozinho (selo “EN auto”). No editor, “Inglês” coloca a letra oficial. Selo “EN” = revisado.' },
+  ] },
+  { id: 'recado', icon: '💬', title: 'Recado rápido', desc: 'Mensagem na tela sem parar a letra', steps: [
+    { sel: '#msgBtn', click: true, t: 'Recado', d: 'Abre uma caixinha em cima da barra.', after: () => { const p = document.getElementById('msgPop'); if (p?.hidden) document.getElementById('msgBtn').click(); } },
+    { sel: '#msgIn', type: 'Carro placa ABC-1234, favor comparecer', t: 'Escreva e envie', d: 'Aparece numa faixa no telão (ou só no retorno do palco). (Neste passo a passo nada é enviado.)' },
+  ], after: () => { const p = document.getElementById('msgPop'); if (p && !p.hidden) document.getElementById('msgBtn').click(); }, cleanup: true },
   { id: 'atalhos', icon: '⌨️', title: 'Atalhos do teclado', desc: 'Todas as teclas, num cartão só', steps: [
     { t: 'Atalhos', d: 'P · ir para a Projeção (Início)\nL · Louvores (já com a busca)\nB · Bíblia completa\nC ou F · Congelar · Enter · jogar no telão\n→ / Espaço · próximo · ← · anterior\n1 a 9 · pula para o trecho · R · próximo refrão\nT ou . · tela preta · W ou , · sem letra · O · logo\nEsc · cartaz · K · play/pausa do vídeo\nCtrl+Z · desfazer · Ctrl+Y · refazer · Ctrl+K · buscar · F1 · ajuda\nNa Bíblia, use Alt+letra (Alt+P, Alt+L…), porque digitar vai para a busca.' },
   ] },
@@ -208,6 +280,40 @@ const WHAT = [
   ['#prepGo', 'Jogar no telão', 'Solta o que foi preparado (Enter). Vídeo e playback já tocam.'],
   ['#prepPreview', 'Preparado', 'O que você está preparando com o telão congelado.'],
   ['#helpBtn', 'Ajuda', 'Passo a passo animado de cada parte do sistema (F1).'],
+  ['.col-title', 'Projeção', 'A ordem do culto.'],
+  ['#newServiceBtn', '+ Culto', 'Cria um culto novo (do zero ou de um modelo).'],
+  ['#scaleBtn', 'Escala', 'Quem dirige, prega, ministra e opera.'],
+  ['#reqBtn', 'Pedidos pelo celular', 'O ministro de louvor monta a lista pelo celular.'],
+  ['#srcTabs [data-src]', 'Aba da biblioteca', 'Louvores, Bíblia, Cartazes, Mídia, Slides e Avisos.'],
+];
+
+// Clique em "O que é isto?" → qual passo a passo completo abrir (o mais específico primeiro)
+const PICK = [
+  ['#settingsBtn', 'config'],
+  ['#themeBtn', 'tema'],
+  ['#newServiceBtn, #serviceSel', 'culto'],
+  ['#importBtn', 'importar'],
+  ['#newSongBtn', 'editor'],
+  ['#srcTabs [data-src="louvores"], #search, #songList, #tagRow, #songSelBar', 'louvores'],
+  ['#srcTabs [data-src="biblia"], #bibleSrcPane, #viewSeg [data-view="biblia"], .bv-search, .bv-left, #bvBooks, .bv-nums', 'biblia'],
+  ['#srcTabs [data-src="midia"], #mediaPane, #playerBar', 'video'],
+  ['#srcTabs [data-src="apresentacoes"], #decksPane', 'slides'],
+  ['#srcTabs [data-src="cartazes"], #postersPane, #baseBtn', 'cartazes'],
+  ['#srcTabs [data-src="avisos"], #avisosPane', 'avisos'],
+  ['#addTextBtn', 'aviso'],
+  ['#addBlockBtn, .item.block', 'blocos'],
+  ['#itemList, #itemSelBar, .col-title', 'projecao'],
+  ['#freezeBtn, #prepGo, #prepPreview', 'congelar'],
+  ['#phoneBtn', 'celular'],
+  ['#reqBtn', 'pedidos'],
+  ['#scaleBtn', 'escala'],
+  ['#msgBtn', 'recado'],
+  ['#modes', 'idioma'],
+  ['#openScreen, #screenWarn, #openStage', 'comecar'],
+  ['#blackBtn, #clearBtn, #logoBtn, #waitBtn, #prevBtn, #nextBtn, #slideGrid, #livePreview, .pv-frame', 'projetar'],
+  ['#lightBtn, #focusBtn', 'aparencia'],
+  ['#palBtn, #rehBtn, #histBtn', 'extras'],
+  ['#helpBtn', 'atalhos'],
 ];
 
 // ------------------------------------------------------------------ interface
@@ -414,6 +520,7 @@ async function runTour(tour) {
     cursor.style.transform = `translate(${tx}px, ${ty}px)`;
     st.cx = tx;
     st.cy = ty;
+    if (el && step.type && !quick) setTimeout(() => typeDemo(st, el, step.type, i), 900);
     if (el && step.click && !quick) setTimeout(() => {
       if (tourState !== st || st.i !== i) return;
       cursor.classList.remove('tap'); void cursor.offsetWidth; cursor.classList.add('tap');
@@ -421,8 +528,24 @@ async function runTour(tour) {
     }, 950);
   }
 }
+// "digita" um exemplo no campo (e devolve o que estava lá no fim do passo a passo)
+async function typeDemo(st, el, text, i) {
+  const f = el.matches('input, textarea') ? el : el.querySelector('input, textarea');
+  if (!f) return;
+  st.restore = st.restore || [];
+  if (!st.restore.some((r) => r.f === f)) st.restore.push({ f, v: f.value });
+  f.focus();
+  f.value = '';
+  for (const ch of text) {
+    if (tourState !== st || st.i !== i) return;
+    f.value += ch;
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(ch === ' ' ? 40 : 65);
+  }
+}
 function endTour() {
   if (!tourState) return;
+  for (const r of tourState.restore || []) { try { r.f.value = r.v; r.f.dispatchEvent(new Event('input', { bubbles: true })); } catch {} }
   if (tourState.tour.cleanup) try { tourState.tour.after?.(); } catch {}
   removeEventListener('keydown', tourState.keys, true);
   removeEventListener('resize', tourState.onResize);
@@ -460,11 +583,13 @@ function startPick() {
     const m = match(e.target);
     if (!m) return;
     stopPick();
-    // vira um "passo a passo" de um passo só, apontando para o que foi clicado (e os relacionados)
-    const rel = TOURS.find((t) => t.steps.some((s) => m.el.matches?.(s.sel) || m.el.querySelector?.(s.sel)));
+    // abre o passo a passo COMPLETO daquela parte: começa mostrando o que você clicou e segue abrindo e explicando
     const id = 'what-' + Date.now();
     m.el.dataset.hpWhat = id;
-    runTour({ title: 'O que é isto?', steps: [{ sel: `[data-hp-what="${id}"]`, t: m.name, d: m.d + (rel ? ` · Quer ver o passo a passo de “${rel.title}”? Abra o ? de novo.` : '') }] });
+    const tid = PICK.find(([sel]) => e.target.closest?.(sel))?.[1];
+    const full = tid && TOURS.find((t) => t.id === tid);
+    const intro = { sel: `[data-hp-what="${id}"]`, t: m.name, d: m.d + (full ? `\n\nAgora o passo a passo completo de “${full.title}” (${full.steps.length} passos) →` : '') };
+    runTour(full ? { ...full, title: full.title, steps: [intro, ...full.steps] } : { title: 'O que é isto?', steps: [intro] });
   };
   const keys = (e) => { if (e.key === 'Escape') { e.preventDefault(); stopPick(); } };
   addEventListener('pointermove', move, true);
