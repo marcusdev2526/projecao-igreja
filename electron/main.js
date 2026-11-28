@@ -16,7 +16,7 @@ const BASE = `http://localhost:${PORT}`;
 const RESTART_CODE = 42;
 const HOME = process.platform === 'win32' && process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'ProjecaoIgreja') : path.join(app.getPath('userData'));
 const DATA = path.join(HOME, 'dados');
-const ICON = path.join(ROOT, 'build', 'icon.png');
+const ICON = path.join(ROOT, 'electron', 'icon.png');
 
 app.setAppUserModelId('br.org.adpcmacae.projecao');
 // vídeo e playback tocam com som assim que vão para o telão
