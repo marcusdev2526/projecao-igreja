@@ -368,7 +368,10 @@ dialog[open] .st-h, dialog[open] fieldset, dialog[open] label, dialog[open] div 
 body.hp-pick, body.hp-pick * { cursor: help !important; }
 .hp-hover { position: fixed; z-index: 9400; pointer-events: none; border: 2px dashed #5fb4ff; border-radius: 10px; background: rgba(95,180,255,.08); transition: all .15s ease; }
 .hp-tag { position: fixed; z-index: 9401; pointer-events: none; padding: 5px 10px; border-radius: 8px; background: #1f6fbf; color: #fff; font: 600 12px Inter, sans-serif; white-space: nowrap; transition: all .15s ease; }
-.hp-pickbar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 9402; padding: 10px 14px 10px 18px; border-radius: 999px; background: #1f6fbf; color: #fff; font: 600 13.5px Inter, sans-serif; display: flex; gap: 12px; align-items: center; box-shadow: 0 12px 30px rgba(0,0,0,.4); animation: hp-pop .3s ease; }
+.hp-pickbar { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); transition: bottom .25s ease, top .25s ease, opacity .2s; z-index: 9402; padding: 10px 14px 10px 18px; border-radius: 999px; background: #1f6fbf; color: #fff; font: 600 13.5px Inter, sans-serif; display: flex; gap: 12px; align-items: center; box-shadow: 0 12px 30px rgba(0,0,0,.4); animation: hp-pop .3s ease; }
+.hp-pickbar.up { bottom: auto; top: 70px; }
+.hp-pickbar { pointer-events: none; opacity: .96; }
+.hp-pickbar button { pointer-events: auto; }
 .hp-pickbar button { height: 28px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(255,255,255,.2); color: #fff; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .hp-shade, .hp-ring, .hp-cursor, .hp-card { transition: none; } }
 `;
@@ -563,10 +566,13 @@ function startPick() {
   const hover = document.createElement('div'); hover.className = 'hp-hover';
   const tag = document.createElement('div'); tag.className = 'hp-tag';
   const bar = document.createElement('div'); bar.className = 'hp-pickbar';
-  bar.innerHTML = '👆 Clique em qualquer parte do painel para saber o que ela faz <button>Sair (Esc)</button>';
+  bar.innerHTML = '👆 Clique em qualquer parte do painel para ver o passo a passo dela <button>Sair (Esc)</button>';
   document.body.append(hover, tag, bar);
   const match = (t) => { for (const [sel, name, d] of WHAT) { const el = t.closest?.(sel); if (el) return { el, name, d }; } return null; };
   const move = (e) => {
+    // o aviso sai da frente: se o mouse chega perto, ele pula para o outro lado da tela
+    const br = bar.getBoundingClientRect();
+    if (e.clientX > br.left - 60 && e.clientX < br.right + 60 && e.clientY > br.top - 70 && e.clientY < br.bottom + 70) bar.classList.toggle('up');
     if (bar.contains(e.target)) return;
     const m = match(e.target);
     hover.style.opacity = tag.style.opacity = m ? 1 : 0;
