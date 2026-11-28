@@ -12,6 +12,7 @@ let MEDIA = null;
 import { renderProgress } from '/shared/progress.js';
 import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus } from '/shared/enhance.js';
 import { askText } from '/operator/ask.js';
+import { initQr } from '/operator/qr.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1558,4 +1559,5 @@ initOrganize({ api, cmd, toast, esc, socket, getService: () => service, openServ
 initExtras({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live });
 MEDIA = initMedia({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live, selectItem: (id) => selectItem(id) });
 initBibleView({ api, cmd, toast, esc, getLive: () => live, getService: () => service, openService, loadVersions, onState: (fn) => socket.on('state', fn) });
+initQr({ api, cmd, toast, getService: () => service, openService });
 initHelp();

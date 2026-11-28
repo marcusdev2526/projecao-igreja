@@ -234,6 +234,10 @@
             <i class="av-ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="11" rx="2"/><path d="M7 20h14V9"/></svg></i>
             <div><b>Carrossel de artes</b><span>Junte as imagens dos avisos (Canva, WhatsApp). Elas passam sozinhas, uma a cada poucos segundos.</span><em>Montar carrossel</em></div>
           </button>
+          <button class="av-card k-qr" id="avQrBtn">
+            <i class="av-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4"/></svg></i>
+            <div><b>QR Code (Pix, WhatsApp, link)</b><span>Digite um Pix, telefone ou link e o sistema gera o QR para o povo escanear no telão. Funciona sem internet.</span><em>Criar QR Code</em></div>
+          </button>
           <button class="av-card k-seq" id="avPosterBtn">
             <i class="av-ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/></svg></i>
             <div><b>Cartaz fixo</b><span>Uma arte que fica no telão entre um momento e outro. Volta com a tecla Esc.</span><em>Ir para Cartazes</em></div>
@@ -547,6 +551,52 @@
   </div>
   <p class="muted small car-hint">Clique nas imagens na ordem em que devem aparecer.</p>
   <div class="car-grid" id="carGrid"></div>
+</dialog>
+
+<dialog id="qrMake" class="modal">
+  <div class="modal-h"><h2>Criar QR Code</h2><div class="acts"><button class="btn sm" id="qrmClose">Fechar</button></div></div>
+  <div class="qrm-body">
+    <div class="qrm-form">
+      <div class="seg qrm-types" id="qrmTypes">
+        <button data-t="pix" class="on">Pix</button><button data-t="whats">WhatsApp</button><button data-t="link">Link</button><button data-t="wifi">Wi-Fi</button><button data-t="texto">Texto</button>
+      </div>
+      <label>Título no telão <input class="search" id="qrmTitle" placeholder="Ex.: Oferta para o irmão João"></label>
+      <div data-for="pix">
+        <label>Chave Pix <input class="search" id="qrmKey" placeholder="Telefone, CPF, CNPJ, e-mail ou chave aleatória"></label>
+        <div class="qrm-2">
+          <label>Tipo da chave <select class="sel" id="qrmKeyType"><option value="">Descobrir sozinho</option><option value="telefone">Telefone</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="aleatoria">Chave aleatória</option></select></label>
+          <label>Valor (opcional) <input class="search" id="qrmAmount" inputmode="decimal" placeholder="Em branco = a pessoa escolhe"></label>
+        </div>
+        <div class="qrm-2">
+          <label>Nome de quem recebe <input class="search" id="qrmName" placeholder="Como está no banco"></label>
+          <label>Cidade <input class="search" id="qrmCity" value="Macaé"></label>
+        </div>
+        <p class="muted small qrm-tip" id="qrmKeyInfo"></p>
+      </div>
+      <div data-for="whats" hidden>
+        <label>Número do WhatsApp <input class="search" id="qrmPhone" placeholder="(22) 99999-9999"></label>
+        <label>Mensagem pronta (opcional) <input class="search" id="qrmMsg" placeholder="Ex.: Quero me inscrever no congresso"></label>
+      </div>
+      <div data-for="link" hidden><label>Link <input class="search" id="qrmUrl" placeholder="https://… (inscrição, Instagram, YouTube)"></label></div>
+      <div data-for="wifi" hidden>
+        <div class="qrm-2"><label>Nome da rede <input class="search" id="qrmSsid"></label><label>Senha <input class="search" id="qrmPass"></label></div>
+      </div>
+      <div data-for="texto" hidden><label>Texto <textarea id="qrmText" rows="3" placeholder="Qualquer texto"></textarea></label></div>
+      <label>Visual <select class="sel" id="qrmStyle"><option value="escuro">Escuro (combina com o telão)</option><option value="azul">Azul da igreja</option><option value="claro">Claro</option></select></label>
+      <p class="qrm-err" id="qrmErr" hidden></p>
+    </div>
+    <div class="qrm-side">
+      <canvas id="qrmCanvas" width="1920" height="1080"></canvas>
+      <div class="qrm-acts">
+        <button class="btn primary" id="qrmShow">Mostrar no telão agora</button>
+        <button class="btn" id="qrmAdd">+ Colocar no culto</button>
+        <button class="btn" id="qrmPoster">Fixar como cartaz</button>
+        <button class="btn" id="qrmSave">Baixar imagem</button>
+        <button class="btn" id="qrmCopy" title="Copia o código Pix para mandar no WhatsApp">Copiar Pix copia e cola</button>
+      </div>
+      <p class="muted small">Antes de projetar, teste: aponte a câmera do seu celular para o QR aqui na tela e confira o nome e a chave.</p>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="cutDlg" class="modal">
