@@ -9,12 +9,15 @@ import { execSync } from 'node:child_process';
 import AdmZip from 'adm-zip';
 
 export const RESTART_CODE = 42;
-const SKIP = /^(data|node_modules|\.git)(\/|$)/;
+const SKIP = /^(data|node_modules|\.git)(\/|$)|^version\.json$/;
 
 export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...a) => fetch(...a) }) {
+  // a versão acompanha o código: fica na pasta do sistema (o instalador .exe já vem com ela)
   const versionFile = path.join(dataDir, 'version.json');
+  const codeVersionFile = path.join(root, 'version.json');
   const installed = () => {
-    try { return JSON.parse(fs.readFileSync(versionFile, 'utf8')); } catch { return {}; }
+    for (const f of [codeVersionFile, versionFile]) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} }
+    return {};
   };
   const headers = () => {
     const h = { 'user-agent': 'projecao-igreja-updater', accept: 'application/vnd.github+json' };
@@ -138,7 +141,9 @@ export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...
       execSync('npm install --omit=dev --no-audit --no-fund', { cwd: root, stdio: 'inherit', shell: true });
     }
     fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(versionFile, JSON.stringify({ sha: latest.sha, date: latest.date, message: latest.message, updatedAt: new Date().toISOString() }, null, 2));
+    const v = JSON.stringify({ sha: latest.sha, date: latest.date, message: latest.message, updatedAt: new Date().toISOString() }, null, 2);
+    fs.writeFileSync(versionFile, v);
+    try { fs.writeFileSync(codeVersionFile, v); } catch {}
     return { files, depsChanged, latest };
   }
 

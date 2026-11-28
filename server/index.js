@@ -121,7 +121,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     themeId: repo.getSetting('theme', 'adpc'),
     transition: repo.getSetting('transition', 'suave'),
     trSpeed: repo.getSetting('tr_speed', 'normal'),
-    black: false,
+    black: repo.getSetting('start_screen', 'logo') === 'preto',
     clear: false,
     serviceId: null,
     itemId: null,
@@ -131,12 +131,13 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     slides: [],
     index: -1,
     message: '',
-    logo: false, // tela só com a logo da igreja
+    // ao abrir o sistema o telão começa limpo: logo da igreja (ou espera / preto, nas Configurações)
+    logo: repo.getSetting('start_screen', 'logo') === 'logo', // tela só com a logo da igreja
     base: (() => { try { return JSON.parse(repo.getSetting('base', 'null')); } catch { return null; } })(), // cartaz fixo
     showBase: false,
     frozen: false, // telão congelado: o público vê screenSnap enquanto o operador prepara o próximo
     screenSnap: null,
-    waiting: false, // tela de espera (logo, contagem regressiva, avisos)
+    waiting: repo.getSetting('start_screen', 'logo') === 'espera', // tela de espera (logo, contagem regressiva, avisos)
     timing: { serviceStart: null, blockId: null, blockStart: null },
     loggedSongs: new Set(),
     bibleMain: repo.getSetting('bible_main', 'BLIVRE'),
@@ -840,6 +841,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const allowed = () => socket.data.ok;
     socket.emit('auth', { control: allowed(), hasPin: sec.hasPin() });
     const guard = (fn) => (...a) => { if (allowed()) fn(...a); else socket.emit('auth', { control: false, hasPin: sec.hasPin() }); };
+    // Fechar o telão pelo painel (as janelas do telão se fecham sozinhas)
+    socket.on('screen-close', guard(() => { for (const so of io.sockets.sockets.values()) if (so.data.role === 'screen') so.emit('screen-close'); }));
     socket.emit('state', publicState());
     socket.emit('en-queue', [...enQueue]);
     // O telão avisa o tempo do vídeo/áudio e quando terminou
@@ -1184,7 +1187,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   }));
   app.delete('/api/templates/:i', (req, res) => { const list = templates(); list.splice(+req.params.i, 1); repo.setSetting('templates', JSON.stringify(list)); ok(res); });
   // Igreja / tela de espera
-  app.get('/api/settings/church', (req, res) => ok(res, { ...churchInfo(), deckId: repo.getSetting('wait_deck', '') }));
+  app.get('/api/settings/church', (req, res) => ok(res, { ...churchInfo(), deckId: repo.getSetting('wait_deck', ''), startScreen: repo.getSetting('start_screen', 'logo') }));
   app.put('/api/settings/church', wrap((req, res) => {
     const b = req.body || {};
     if (b.name != null) repo.setSetting('church_name', String(b.name).slice(0, 80));
@@ -1193,6 +1196,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (b.start != null && /^\d{1,2}:\d{2}$/.test(b.start)) repo.setSetting('wait_start', b.start);
     if (b.waitText != null) repo.setSetting('wait_text', String(b.waitText).slice(0, 80));
     if (b.deckId != null) repo.setSetting('wait_deck', String(b.deckId));
+    if (['logo', 'espera', 'preto', 'nada'].includes(b.startScreen)) repo.setSetting('start_screen', b.startScreen);
     broadcast();
     ok(res, churchInfo());
   }));

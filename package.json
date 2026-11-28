@@ -1,6 +1,6 @@
 {
   "name": "projecao-igreja",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Projeção ADPC — sistema de projeção de letras, Bíblia e mídia para a igreja (PT/EN)",
   "main": "electron/main.js",
   "scripts": {

@@ -1729,3 +1729,11 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .cut-len { color: var(--muted); font-size: 12.5px; text-align: center; }
 .cut-row2 { display: flex; gap: 8px; }
 .mrow .mini.on { color: var(--accent); }
+/* menu do selo "Projetando" */
+#screenWarn .caret { font-size: 9px; margin-left: 5px; opacity: .7; font-weight: 400; }
+.scr-menu { position: fixed; z-index: 9000; width: 300px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--ds-border-strong, #333e4d); box-shadow: 0 20px 50px rgba(0,0,0,.45); animation: sb-in .18s ease-out; }
+.scr-menu button { width: 100%; display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: 600 13.5px Inter, system-ui, sans-serif; cursor: pointer; }
+.scr-menu button:hover { background: var(--ds-hover); }
+.scr-menu button svg { grid-row: span 2; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.scr-menu button small { grid-column: 2; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+.scr-menu button.danger { color: #ff7b7b; }

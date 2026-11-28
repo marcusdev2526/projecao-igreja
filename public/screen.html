@@ -37,6 +37,8 @@
     } catch {}
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
+  // painel pediu para fechar o telão
+  socket.on('screen-close', () => { if (!embedded && !realView) { try { localStorage.removeItem(SAVE); } catch {} window.close(); } });
   let saveT;
   socket.on('state', (s0) => {
     render(s0);

@@ -638,10 +638,30 @@ socket.on('screens', (n) => {
   const on = n > 0;
   $('screenWarn').hidden = false;
   $('screenWarn').classList.toggle('on', on);
-  $('screenWarn').innerHTML = on ? `<i></i>Projetando${n > 1 ? ' · ' + n + ' telas' : ''}` : '<i></i>Telão fechado · abrir';
-  $('screenWarn').title = on ? 'O telão está aberto e recebendo a projeção' : 'Nenhuma janela do telão está aberta. Clique para abrir.';
+  $('screenWarn').innerHTML = on ? `<i></i>Projetando${n > 1 ? ' · ' + n + ' telas' : ''}<b class="caret">▾</b>` : '<i></i>Telão fechado · abrir';
+  $('screenWarn').title = on ? 'O telão está aberto. Clique para fechar ou mostrar o telão.' : 'Nenhuma janela do telão está aberta. Clique para abrir.';
 });
-$('screenWarn').onclick = () => { if (!$('screenWarn').classList.contains('on')) $('openScreen').click(); };
+// Telão aberto: o selo verde vira um menu (fechar o telão, abrir/trazer de novo)
+$('screenWarn').onclick = (e) => {
+  if (!$('screenWarn').classList.contains('on')) return $('openScreen').click();
+  e.stopPropagation();
+  document.querySelector('.scr-menu')?.remove();
+  const m = document.createElement('div');
+  m.className = 'scr-menu';
+  m.innerHTML = `<button data-s="front"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mostrar o telão<small>Traz a janela do telão (no projetor, em tela cheia)</small></button>
+    <button data-s="close" class="danger"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Fechar o telão<small>Fecha a janela do projetor. O sistema continua aberto.</small></button>`;
+  document.body.appendChild(m);
+  const r = $('screenWarn').getBoundingClientRect();
+  m.style.left = r.left + 'px';
+  m.style.top = r.bottom + 6 + 'px';
+  m.onclick = (ev) => {
+    const a = ev.target.closest('[data-s]')?.dataset.s;
+    if (a === 'close') { socket.emit('screen-close'); toast('Telão fechado. Para abrir de novo, clique em “Telão fechado · abrir”.'); }
+    if (a === 'front') $('openScreen').click();
+    m.remove();
+  };
+  setTimeout(() => document.addEventListener('pointerdown', function off(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('pointerdown', off); } }), 0);
+};
 let lostT;
 socket.on('disconnect', () => { clearTimeout(lostT); lostT = setTimeout(() => { $('connLost').hidden = false; }, 1500); });
 socket.on('connect', () => { clearTimeout(lostT); $('connLost').hidden = true; });

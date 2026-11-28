@@ -158,7 +158,16 @@ function placeTelao(d) {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   migrateOldData();
-  if (!(await isUp())) startServer();
+  // uma cópia antiga (do zip / navegador) ainda ligada nesta porta: pede para ela fechar e liga a do aplicativo
+  if (await isUp()) {
+    await new Promise((res) => {
+      const rq = http.request(BASE + '/api/system/quit', { method: 'POST', headers: { origin: BASE, 'content-type': 'application/json' } }, (r) => { r.resume(); res(); });
+      rq.on('error', res);
+      rq.end('{}');
+    });
+    for (let i = 0; i < 30 && (await isUp()); i++) await new Promise((r) => setTimeout(r, 300));
+  }
+  startServer();
   if (!(await waitReady())) {
     dialog.showErrorBox('Projeção ADPC', 'O sistema não conseguiu abrir.\nVeja o arquivo sistema.log em:\n' + DATA);
     return app.quit();

@@ -18,11 +18,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Marcar a versão do código dentro do instalador
+        shell: bash
+        run: |
+          node -e "const {execSync}=require('child_process');const sha=process.env.GITHUB_SHA;const date=execSync('git log -1 --format=%cI').toString().trim();const message=execSync('git log -1 --format=%s').toString().trim();require('fs').writeFileSync('version.json',JSON.stringify({sha,date,message,updatedAt:new Date().toISOString()},null,2))"
       - name: Montar o instalador
         run: npx electron-builder --win nsis --x64 --publish never
       - uses: actions/upload-artifact@v4
