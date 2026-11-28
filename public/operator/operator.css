@@ -1767,3 +1767,4 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 @media (max-width: 1000px) { .qrm-body { grid-template-columns: 1fr; } }
 .qrm-form input, .qrm-form select { width: 100%; min-width: 0; box-sizing: border-box; }
 .qrm-2 > label { min-width: 0; }
+.qrm-form .search { margin: 0; height: 36px; }

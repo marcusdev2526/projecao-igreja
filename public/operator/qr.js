@@ -126,12 +126,19 @@ export function initQr({ api, cmd, toast, getService, openService }) {
     return { url: j.files[0], name: decodeURIComponent(j.files[0].split('/').pop()), title: last.title || 'QR Code' };
   }
 
+  $('qrMake').querySelectorAll('input, textarea').forEach((i) => { i.autocomplete = 'off'; i.setAttribute('data-lpignore', 'true'); i.setAttribute('data-1p-ignore', ''); i.spellcheck = false; });
   $('avQrBtn').onclick = () => { $('qrMake').showModal(); draw(); setTimeout(() => $(type === 'pix' ? 'qrmKey' : 'qrmTitle').focus(), 50); };
   $('qrmClose').onclick = () => $('qrMake').close();
+  // cada tipo guarda o seu próprio título (trocar de Pix para Wi-Fi não leva o "PIX" junto)
+  const titles = {};
+  const PH = { pix: 'Ex.: Oferta para o irmão João', whats: 'Ex.: Inscrições pelo WhatsApp', link: 'Ex.: Inscreva-se no congresso', wifi: 'Ex.: Wi-Fi da igreja', texto: 'Título (opcional)' };
   $('qrmTypes').onclick = (e) => {
     const b = e.target.closest('[data-t]');
     if (!b) return;
+    titles[type] = $('qrmTitle').value;
     type = b.dataset.t;
+    $('qrmTitle').value = titles[type] || '';
+    $('qrmTitle').placeholder = PH[type] || '';
     $('qrmTypes').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     $('qrMake').querySelectorAll('[data-for]').forEach((d) => (d.hidden = d.dataset.for !== type));
     draw();
