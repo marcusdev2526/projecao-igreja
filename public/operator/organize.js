@@ -1,4 +1,5 @@
 // Organização do culto: barra de comando, blocos com tempo, cronômetro, biblioteca recolhível,
+import { askText } from '/operator/ask.js';
 // novo culto a partir de modelo, igreja/tela de espera e backup.
 
 export function initOrganize(ctx) {
@@ -122,7 +123,7 @@ export function initOrganize(ctx) {
     const b = e.target.closest('button');
     if (!b) return;
     let title = b.dataset.b;
-    if (!title) { title = prompt('Nome do bloco:', ''); if (!title) return; }
+    if (!title) { title = await askText('Nome do bloco:', ''); if (!title) return; }
     const svc = getService();
     await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'block', title, text: JSON.stringify({ minutes: +b.dataset.m, color: b.dataset.c }) } });
     $('blockDlg').close();
@@ -158,7 +159,7 @@ export function initOrganize(ctx) {
   $('nsSaveTpl').onclick = async () => {
     const svc = getService();
     if (!svc) return;
-    const name = prompt('Nome do modelo:', svc.title + ' padrão');
+    const name = await askText('Nome do modelo:', svc.title + ' padrão');
     if (!name) return;
     await api('/api/templates', { method: 'POST', body: { service_id: svc.id, name } });
     $('newSvcDlg').close();

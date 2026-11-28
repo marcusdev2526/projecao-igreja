@@ -44,7 +44,7 @@ const sine = (w, y, amp, period) => {
 };
 
 import { SCENE_THEMES } from './scenes.js';
-export const THEME_CATS = { cenas: 'Cenas ilustradas', minimalista: 'Minimalistas', expressivo: 'Expressivos', datas: 'Datas especiais' };
+export const THEME_CATS = { cenas: 'Cenas ilustradas', minimalista: 'Minimalistas', tipografico: 'Tipográficos · variações de letra', expressivo: 'Expressivos', datas: 'Datas especiais' };
 
 export const THEMES = [
   ...SCENE_THEMES,
@@ -174,6 +174,16 @@ export const THEMES = [
     desc: 'Fundo escuro com uma luz suave que respira',
     bg: () => `<div class="spot"></div><div class="grain"></div>`,
   },
+  // ---------- Tipográficos: o mesmo fundo limpo da "Luz central", com outras letras ----------
+  { id: 'luz-quente', cat: 'tipografico', name: 'Luz quente', desc: 'Luz dourada; palavra em serifa clássica (Playfair) e itálico fino', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'luz-azul', cat: 'tipografico', name: 'Luz azul', desc: 'Luz azul suave; palavra larga e firme (Montserrat)', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'cartaz-alto', cat: 'tipografico', name: 'Cartaz', desc: 'Palavra alta e condensada (Anton), estilo cartaz de evento', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'elegante', cat: 'tipografico', name: 'Elegante', desc: 'Tudo em serifa: palavra em itálico grande, sem caixa-alta', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'contorno', cat: 'tipografico', name: 'Contorno', desc: 'Palavra só com o contorno, o resto da letra sólido', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'dourado', cat: 'tipografico', name: 'Dourado', desc: 'Palavra em dourado com brilho passando devagar', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'brilho', cat: 'tipografico', name: 'Brilho suave', desc: 'Palavra com um brilho azul em volta, como neon discreto', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'papel-claro', cat: 'tipografico', name: 'Papel claro', desc: 'Fundo claro e letra preta; bom para salão muito iluminado', bg: () => '<div class="spot"></div><div class="grain"></div>' },
+  { id: 'minusculo', cat: 'tipografico', name: 'Minúsculas', desc: 'Palavra grande em minúsculas, moderna e leve', bg: () => '<div class="spot"></div><div class="grain"></div>' },
   {
     id: 'linhas',
     cat: 'minimalista',

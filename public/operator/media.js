@@ -1,5 +1,6 @@
 // Abas Mídia, Apresentações e Avisos · player de vídeo/áudio · arrastar arquivos · QR do pregador
 import { sendFiles, pdfToImages } from '/shared/uploader.js';
+import { askText } from '/operator/ask.js';
 
 const ICONS = {
   song: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
@@ -153,7 +154,7 @@ export function initMedia(ctx) {
       const items = sel.filter((m) => m.type !== 'audio').map((m) => ({ url: m.url, type: m.type, name: pretty(m) }));
       if (!items.length) return toast('Para sequência, escolha imagens ou vídeos');
       const def = items.length === 1 ? items[0].name : 'Sequência · ' + items.length + ' itens';
-      const title = prompt('Nome da sequência:', def);
+      const title = await askText('Nome da sequência:', def);
       if (title == null) return;
       const r = await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'seq', title: title.trim() || def, text: JSON.stringify({ items }) } });
       await openService(svc.id);
@@ -265,11 +266,11 @@ export function initMedia(ctx) {
       toast('Adicionado ao culto');
     }
     if (act === 'edit') {
-      const t = prompt('Nome da apresentação', d.title);
+      const t = await askText('Nome da apresentação', d.title);
       if (t == null) return;
       const body = { title: t.trim() || d.title };
       if (d.auto) {
-        const s = prompt('Segundos por imagem', d.auto);
+        const s = await askText('Segundos por imagem', d.auto);
         if (s != null && +s > 0) body.auto = +s;
       }
       await api('/api/decks/' + d.id, { method: 'PUT', body });
@@ -708,7 +709,7 @@ export function initMedia(ctx) {
     if (!svc) return toast('Abra um culto primeiro');
     const items = picked.map((n) => media.find((m) => m.name === n)).filter((m) => m && m.type !== 'audio').map((m) => ({ url: m.url, type: m.type, name: pretty(m) }));
     if (!items.length) return toast('Escolha imagens ou vídeos');
-    const title = prompt('Nome da sequência (ex.: Imagens do Pr. João):', 'Imagens da pregação');
+    const title = await askText('Nome da sequência (ex.: Imagens do Pr. João):', 'Imagens da pregação');
     if (title == null) return;
     await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'seq', title: title.trim() || 'Sequência', text: JSON.stringify({ items }) } });
     await openService(svc.id);
@@ -733,7 +734,7 @@ export function initMedia(ctx) {
     }
     if (b === 'cut') return openCut(m);
     if (b === 'ren') {
-      const t = prompt('Nome da mídia:', pretty(m));
+      const t = await askText('Nome da mídia:', pretty(m));
       if (t == null) return;
       await api('/api/media/' + encodeURIComponent(m.name), { method: 'PUT', body: { title: t } });
       media = await api('/api/media');

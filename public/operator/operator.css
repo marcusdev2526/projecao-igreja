@@ -1737,3 +1737,10 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .scr-menu button svg { grid-row: span 2; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .scr-menu button small { grid-column: 2; font-weight: 400; font-size: 11.5px; color: var(--muted); }
 .scr-menu button.danger { color: #ff7b7b; }
+/* pergunta com campo (nome da sequência, do bloco…) */
+.ask-dlg { width: min(440px, 92vw); padding: 0; }
+.ask-body { display: flex; flex-direction: column; gap: 10px; padding: 18px; margin: 0; }
+.ask-l { font-weight: 600; font-size: 14px; }
+.ask-in { width: 100%; }
+.ask-h { margin: 0; }
+.ask-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

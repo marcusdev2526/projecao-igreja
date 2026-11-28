@@ -609,3 +609,68 @@
 .theme-gravura .bible .verse { font-family: 'Unbounded', sans-serif; font-weight: 800; letter-spacing: -.025em; line-height: 1.12; color: #ff6b2c; }
 .theme-gravura .bible-ref { color: #b5c4dd; }
 .theme-gravura .cena-hl { color: #ffd2b8; }
+
+/* ================= Tipográficos: variações de letra sobre o fundo da "Luz central" ================= */
+.theme-luz-quente, .theme-luz-azul, .theme-cartaz-alto, .theme-elegante, .theme-contorno, .theme-dourado, .theme-brilho, .theme-papel-claro, .theme-minusculo { --glow: none; --serif-font: 'Instrument Serif', Georgia, serif; }
+:is(.theme-luz-quente, .theme-luz-azul, .theme-cartaz-alto, .theme-elegante, .theme-contorno, .theme-dourado, .theme-brilho, .theme-papel-claro, .theme-minusculo) .bg { background: #0c0c0d; overflow: hidden; }
+:is(.theme-luz-quente, .theme-luz-azul, .theme-cartaz-alto, .theme-elegante, .theme-contorno, .theme-dourado, .theme-brilho, .theme-papel-claro, .theme-minusculo) .spot { position: absolute; left: 50%; top: 50%; width: 1500px; height: 1100px; transform: translate(-50%, -50%); background: radial-gradient(ellipse, rgba(255,244,228,.15), rgba(255,244,228,.05) 40%, transparent 68%); animation: breathe-spot 10s ease-in-out infinite; }
+
+/* Luz quente: dourado + Playfair */
+.theme-luz-quente { --fg: #fbf3e6; --sub: rgba(240,222,196,.75); --kw-font: 'Playfair Display', Georgia, serif; --kw-case: none; }
+.theme-luz-quente .bg { background: #120c07; }
+.theme-luz-quente .spot { background: radial-gradient(ellipse, rgba(255,190,110,.22), rgba(255,170,80,.07) 42%, transparent 70%); }
+.theme-luz-quente .kw { font-weight: 700; letter-spacing: -.01em; }
+.theme-luz-quente .serif { color: #f3cf96; }
+
+/* Luz azul: Montserrat larga */
+.theme-luz-azul { --fg: #f1f6ff; --sub: rgba(200,218,245,.78); --kw-font: 'Montserrat', Arial, sans-serif; }
+.theme-luz-azul .bg { background: #060b16; }
+.theme-luz-azul .spot { background: radial-gradient(ellipse, rgba(90,150,255,.24), rgba(60,110,230,.08) 42%, transparent 70%); }
+.theme-luz-azul .kw { font-weight: 800; letter-spacing: .01em; }
+.theme-luz-azul .serif { color: #a9c6ff; }
+
+/* Cartaz: Anton alta e condensada */
+.theme-cartaz-alto { --fg: #ffffff; --sub: rgba(235,235,235,.75); --kw-font: 'Anton', Impact, sans-serif; }
+.theme-cartaz-alto .kw { font-weight: 400; font-size: 250px; letter-spacing: .01em; line-height: .9; }
+.theme-cartaz-alto .serif { font-family: 'Playfair Display', Georgia, serif; font-style: italic; }
+
+/* Elegante: tudo em serifa, sem caixa-alta */
+.theme-elegante { --fg: #f6f1e8; --sub: rgba(230,220,205,.75); --kw-font: 'Instrument Serif', Georgia, serif; --kw-case: none; }
+.theme-elegante .bg { background: #0d1210; }
+.theme-elegante .spot { background: radial-gradient(ellipse, rgba(220,235,215,.12), rgba(200,220,195,.04) 42%, transparent 70%); }
+.theme-elegante .kw { font-weight: 400; font-style: italic; font-size: 230px; letter-spacing: -.02em; }
+.theme-elegante { --plain-font: 'Instrument Serif', Georgia, serif; }
+.theme-elegante .pl { font-family: 'Instrument Serif', Georgia, serif; text-transform: none; }
+.theme-elegante .plain-line .mn, .theme-elegante .bible .verse { font-weight: 400; font-size: 104px; }
+.theme-luz-quente { --plain-font: 'Playfair Display', Georgia, serif; }
+.theme-luz-azul, .theme-dourado, .theme-papel-claro { --plain-font: 'Montserrat', Arial, sans-serif; }
+.theme-cartaz-alto .plain-line .mn { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; }
+
+/* Contorno: palavra vazada */
+.theme-contorno { --fg: #ffffff; --sub: rgba(225,225,225,.75); --kw-font: 'Unbounded', 'Arial Black', sans-serif; }
+.theme-contorno .kw { color: transparent; -webkit-text-stroke: 3px #fff; font-weight: 900; }
+
+/* Dourado: palavra em ouro com brilho passando */
+.theme-dourado { --fg: #fbf6ec; --sub: rgba(235,222,195,.75); --kw-font: 'Montserrat', Arial, sans-serif; }
+.theme-dourado .bg { background: #0b0907; }
+.theme-dourado .spot { background: radial-gradient(ellipse, rgba(255,215,140,.14), transparent 65%); }
+.theme-dourado .kw { font-weight: 800; background: linear-gradient(100deg, #b8862f 0%, #f7d98b 30%, #fff3cf 45%, #e2b05a 60%, #a8741f 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: ouro 7s ease-in-out infinite; }
+@keyframes ouro { 50% { background-position: 100% 0; } }
+
+/* Brilho suave: neon discreto */
+.theme-brilho { --fg: #f2fbff; --sub: rgba(200,230,245,.78); --kw-font: 'Unbounded', 'Arial Black', sans-serif; }
+.theme-brilho .bg { background: #050a10; }
+.theme-brilho .spot { background: radial-gradient(ellipse, rgba(70,200,255,.13), transparent 65%); }
+.theme-brilho .kw { color: #e9fbff; text-shadow: 0 0 18px rgba(90,210,255,.75), 0 0 46px rgba(60,170,255,.45); }
+
+/* Papel claro: fundo claro, letra preta */
+.theme-papel-claro { --fg: #17140f; --sub: rgba(50,44,36,.72); --kw-font: 'Montserrat', Arial, sans-serif; }
+.theme-papel-claro .bg { background: #f2eee6; }
+.theme-papel-claro .spot { background: radial-gradient(ellipse, rgba(255,255,255,.85), rgba(255,255,255,.2) 45%, transparent 70%); }
+.theme-papel-claro .grain { opacity: .25; }
+.theme-papel-claro .kw { font-weight: 800; }
+.theme-papel-claro .serif { color: #7a5a2c; }
+
+/* Minúsculas: grande e leve */
+.theme-minusculo { --fg: #f5f5f5; --sub: rgba(215,215,215,.72); --kw-font: 'Inter', Arial, sans-serif; --kw-case: lowercase; }
+.theme-minusculo .kw { font-weight: 700; letter-spacing: -.05em; }

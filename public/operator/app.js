@@ -11,6 +11,7 @@ import { initHelp } from '/operator/help.js';
 let MEDIA = null;
 import { renderProgress } from '/shared/progress.js';
 import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus } from '/shared/enhance.js';
+import { askText } from '/operator/ask.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -340,7 +341,7 @@ $('itemList').onclick = async (e) => {
   if (e.target.closest('[data-act="min"]')) {
     const it = service.items.find((x) => x.id === id);
     const j = jsonOf(it.text);
-    const v = prompt(`Tempo previsto para "${it.title}" (minutos):`, j.minutes || '');
+    const v = await askText(`Tempo previsto para "${it.title}" (minutos):`, j.minutes || '');
     if (v == null) return;
     j.minutes = Math.max(0, Math.round(+v || 0));
     await api('/api/items/' + id, { method: 'PUT', body: { text: JSON.stringify(j), title: it.title } });
@@ -401,7 +402,7 @@ async function removeSelected() {
 async function saveBlockTpl(ids, block) {
   ids = ids.filter((id) => service.items.find((i) => i.id === id)?.kind !== 'block');
   if (!ids.length) return toast(block ? 'Esse bloco ainda não tem itens embaixo dele' : 'Selecione os itens do bloco');
-  const name = prompt('Nome do bloco pronto (ex.: Quarta-feira, Congresso de jovens):', block?.title || '');
+  const name = await askText('Nome do bloco pronto (ex.: Quarta-feira, Congresso de jovens):', block?.title || '');
   if (!name) return;
   const j = block ? jsonOf(block.text) : {};
   await api('/api/blocktpls', { method: 'POST', body: { service_id: service.id, ids, name, color: j.color || 'outro', minutes: j.minutes || 0 } });
