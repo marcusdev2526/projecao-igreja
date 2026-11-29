@@ -18,7 +18,7 @@ import { parseBibleJson, seedBibles } from './bibleimport.js';
 import { makeDecks, convertPresentation } from './decks.js';
 import { makeBackup } from './backup.js';
 import { translateLines, keywordChunks, askClaude, alignOfficial, DEFAULT_MODEL } from './ai.js';
-import { lyricLines, missingTranslations, insertTranslations, setEnStatus, englishLines } from '../public/shared/enhance.js';
+import { lyricLines, missingTranslations, insertTranslations, setEnStatus, englishLines, withAutoKeywords } from '../public/shared/enhance.js';
 import { fetchLyrics, searchLyricsOnline, fetchOnlineResult } from './urlimport.js';
 import { makeUpdater, RESTART_CODE } from './updater.js';
 import { parseRef, refText } from '../public/shared/bible.js';
@@ -175,6 +175,13 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     }, live.deck.auto * 1000);
   }
   // Ao trocar de item: para vídeo/áudio de outro item e o carrossel automático
+  // começou a projetar algo: sai a logo / tela de espera (e a tela preta da abertura do sistema)
+  live.startCover = true;
+  function uncover() {
+    live.logo = false;
+    live.waiting = false;
+    if (live.startCover) { live.black = false; live.startCover = false; }
+  }
   function leaveItem(newItemId) {
     stopDeckTimer();
     live.deck = null;
@@ -310,12 +317,17 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const v = verse || 1;
     live.index = Math.max(0, slides.findIndex((s) => s.verses.some((x) => x.n === v)));
     live.clear = false;
+    uncover();
     pushHistory(book, chapter, v);
     return true;
   }
 
   function slidesFor(kind, payload) {
-    if (kind === 'song') return buildSlides(parseSong(payload.source), { maxLines: slideMaxLines(live.mode) });
+    if (kind === 'song') {
+      const max = slideMaxLines(live.mode);
+      const src = repo.getSetting('auto_kw', '1') === '1' ? withAutoKeywords(payload.source, { title: payload.title || '', max }) : payload.source;
+      return buildSlides(parseSong(src), { maxLines: max });
+    }
     return String(payload.text || '')
       .split(/\n\s*\n/)
       .map((t) => t.trim())
@@ -385,6 +397,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     return {
       frozen: live.frozen,
       rehearsal: !!live.rehearsal,
+      autoKw: repo.getSetting('auto_kw', '1') === '1',
       screen: live.frozen ? frozenScreen() : null,
       mode: live.mode,
       themeId: live.themeId,
@@ -441,6 +454,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     live.slides = slidesFor('song', song);
     live.index = Math.min(index, live.slides.length - 1);
     live.clear = false;
+    uncover();
     if (song.theme_id) live.themeId = song.theme_id;
     const k = `${live.serviceId}:${song.id}`;
     if (!live.loggedSongs.has(k)) {
@@ -481,7 +495,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
           if (live.timing.blockId !== item.id) { live.timing.blockId = item.id; live.timing.blockStart = Date.now(); }
           break;
         }
-        live.logo = false;
+        uncover();
         live.waiting = false;
         markTiming(item.id);
         leaveItem(item.id);
@@ -554,6 +568,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         live.title = c.name || 'Mídia';
         live.slides = [{ index: 0, kind: 'media', mtype: c.mtype, url: c.url, name: live.title, code: 'M', lines: [] }];
         live.index = 0;
+        uncover();
         live.clear = false;
         if (c.mtype === 'video' || c.mtype === 'audio') setPlayer({ url: c.url, type: c.mtype, name: live.title, status: 'paused', after: 'tema', itemId: null, seek: 0 });
         break;
@@ -1186,7 +1201,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   }));
   app.delete('/api/templates/:i', (req, res) => { const list = templates(); list.splice(+req.params.i, 1); repo.setSetting('templates', JSON.stringify(list)); ok(res); });
   // Igreja / tela de espera
-  app.get('/api/settings/church', (req, res) => ok(res, { ...churchInfo(), deckId: repo.getSetting('wait_deck', ''), startScreen: repo.getSetting('start_screen', 'logo') }));
+  app.get('/api/settings/church', (req, res) => ok(res, { ...churchInfo(), deckId: repo.getSetting('wait_deck', ''), startScreen: repo.getSetting('start_screen', 'logo'), autoKw: repo.getSetting('auto_kw', '1') === '1' }));
   app.put('/api/settings/church', wrap((req, res) => {
     const b = req.body || {};
     if (b.name != null) repo.setSetting('church_name', String(b.name).slice(0, 80));
@@ -1196,6 +1211,11 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (b.waitText != null) repo.setSetting('wait_text', String(b.waitText).slice(0, 80));
     if (b.deckId != null) repo.setSetting('wait_deck', String(b.deckId));
     if (['logo', 'espera', 'preto', 'nada'].includes(b.startScreen)) repo.setSetting('start_screen', b.startScreen);
+    if (typeof b.autoKw === 'boolean' && (repo.getSetting('auto_kw', '1') === '1') !== b.autoKw) {
+      repo.setSetting('auto_kw', b.autoKw ? '1' : '0');
+      // refaz os slides do louvor que está no ar
+      if (live.kind === 'song' && live.songId) { const sg = repo.getSong(live.songId); if (sg) live.slides = slidesFor('song', sg); }
+    }
     broadcast();
     ok(res, churchInfo());
   }));

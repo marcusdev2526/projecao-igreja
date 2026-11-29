@@ -28,3 +28,11 @@ test('valor, nome com acento e cidade', () => {
   assert.match(p, /6005MACAE/);
   assert.equal(p.slice(-4), crc16(p.slice(0, -4)));
 });
+
+import { withAutoKeywords } from '../public/shared/enhance.js';
+test('destaque automático só quando a letra não tem destaque', () => {
+  const plainSong = 'Louvor\n\n[Verso]\nEu não vejo a hora de Te encontrar\nEu não vejo a hora de Te abraçar\n';
+  assert.match(withAutoKeywords(plainSong, { title: 'Louvor' }), /\*encontrar\*/);
+  const marked = 'Louvor\n\n[Verso]\nEu não vejo a hora de Te *ENCONTRAR*\n';
+  assert.equal(withAutoKeywords(marked), marked);
+});

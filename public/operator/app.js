@@ -10,7 +10,7 @@ import { initExtras } from '/operator/extras.js';
 import { initHelp } from '/operator/help.js';
 let MEDIA = null;
 import { renderProgress } from '/shared/progress.js';
-import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus } from '/shared/enhance.js';
+import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus, withAutoKeywords } from '/shared/enhance.js';
 import { askText } from '/operator/ask.js';
 import { initQr } from '/operator/qr.js';
 
@@ -568,7 +568,8 @@ async function selectItem(id, { fresh = false } = {}) {
   }
   if (item.kind === 'song') {
     const song = await getSong(item.song_id, fresh);
-    slides = buildSlides(parseSong(song.source), { maxLines: slideMaxLines(mode) });
+    const max = slideMaxLines(mode);
+    slides = buildSlides(parseSong(live?.autoKw !== false ? withAutoKeywords(song.source, { title: song.title, max }) : song.source), { maxLines: max });
   } else slides = textSlides(item);
   selected = { item, slides, mode };
   document.querySelectorAll('.item').forEach((el) => el.classList.toggle('sel', +el.dataset.id === id));

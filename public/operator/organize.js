@@ -190,6 +190,7 @@ export function initOrganize(ctx) {
     $('chDeck').innerHTML = '<option value="">Sem avisos</option>' + decks.map((d) => `<option value="${d.id}">${esc(d.title)} (${d.count})</option>`).join('');
     $('chDeck').value = c.deckId || '';
     $('chStartScr').value = c.startScreen || 'logo';
+    $('chAutoKw').checked = c.autoKw !== false;
     $('bkDir').value = bk.dir || '';
     $('bkOn').checked = !!bk.on;
     $('bkInfo').textContent = bk.last ? 'Último backup: ' + bk.last.split('-').reverse().join('/') : 'Nenhum backup ainda';
@@ -199,7 +200,7 @@ export function initOrganize(ctx) {
   $('settingsBtn').addEventListener('click', () => loadChurch().catch(() => {}));
   $('stSave').addEventListener('click', async () => {
     try {
-      await api('/api/settings/church', { method: 'PUT', body: { name: $('chName').value.trim(), logo: $('chLogo').value, mark: $('chMark').checked, start: $('chStart').value, waitText: $('chText').value.trim(), deckId: $('chDeck').value, startScreen: $('chStartScr').value } });
+      await api('/api/settings/church', { method: 'PUT', body: { name: $('chName').value.trim(), logo: $('chLogo').value, mark: $('chMark').checked, start: $('chStart').value, waitText: $('chText').value.trim(), deckId: $('chDeck').value, startScreen: $('chStartScr').value, autoKw: $('chAutoKw').checked } });
       await api('/api/settings/backup', { method: 'PUT', body: { dir: $('bkDir').value.trim(), on: $('bkOn').checked } });
     } catch (e) {
       toast(e.message);

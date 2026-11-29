@@ -126,6 +126,15 @@ export function autoKeywords(source, { title = '', max = 2 } = {}) {
   return applyChunks(source, max, chunks.map((ch) => markChunk(ch.map((l) => l.text), { title, freq })));
 }
 
+// Letra sem nenhum destaque (*palavra*, _serifa_, ^acima^, ~abaixo~): destaca sozinho na hora de projetar.
+// Não muda o louvor salvo; quem marcou à mão no editor continua do jeito que marcou.
+const HAS_MARKUP = /\*[^*\n]+\*|\^[^^\n]+\^|~[^~\n]+~|(^|\s)_[^_\n]+_/m;
+export function withAutoKeywords(source, { title = '', max = 2 } = {}) {
+  const lyric = String(source || '').split('\n').filter((l) => !/^\s*\|/.test(l)).join('\n');
+  if (HAS_MARKUP.test(lyric)) return source;
+  try { return autoKeywords(source, { title, max }); } catch { return source; }
+}
+
 // Confere se a marcação mudou só o estilo (mesmas palavras, mesma ordem)
 const letters = (s) => s.replace(/[*_^~]/g, '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const sameWords = (a, b) => letters(a) === letters(b);
