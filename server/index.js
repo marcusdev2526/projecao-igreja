@@ -19,7 +19,8 @@ import { makeDecks, convertPresentation } from './decks.js';
 import { makeBackup } from './backup.js';
 import { translateLines, keywordChunks, askClaude, alignOfficial, DEFAULT_MODEL } from './ai.js';
 import { lyricLines, missingTranslations, insertTranslations, setEnStatus, englishLines, withAutoKeywords } from '../public/shared/enhance.js';
-import { fetchLyrics, searchLyricsOnline, fetchOnlineResult } from './urlimport.js';
+import { fetchLyrics, searchLyricsOnline, fetchOnlineResult, findSameSong } from './urlimport.js';
+import { findOfficialEnglish, fetchEnglishLyrics, looksEnglish } from './english.js';
 import { makeUpdater, RESTART_CODE } from './updater.js';
 import { parseRef, refText } from '../public/shared/bible.js';
 import { makeSecurity, safeFetch } from './security.js';
@@ -884,7 +885,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       const id = enQueue.values().next().value;
       try {
         const song = repo.getSong(id);
-        const src = song && !song.has_en && (await autoTranslateSource(song.source));
+        // primeiro a letra OFICIAL em inglês (quando o louvor é versão); se não achar, a tradução
+        const src = song && !song.has_en && ((await officialSource(song).catch(() => null))?.source || (await autoTranslateSource(song.source)));
         if (src) {
           repo.updateSong(id, src, { theme_id: song.theme_id });
           handleCmd({ type: 'reload-song', id });
@@ -1105,28 +1107,40 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     ok(res, out);
   }));
   app.post('/api/import/url', wrap(async (req, res) => {
-    const source = await fetchLyrics(String(req.body.url || '').trim(), { fetchImpl: safeFetch });
+    const url = String(req.body.url || '').trim();
+    let source;
+    try {
+      source = await fetchLyrics(url, { fetchImpl: safeFetch });
+    } catch (e) {
+      // o site recusou (403) ou caiu: tenta a mesma música no LRCLIB pelo nome que está no link
+      const m = url.match(/^https?:\/\/[^/]+\/([a-z0-9-]+)\/([a-z0-9-]*[a-z][a-z0-9-]*)\/?/i);
+      const alt = m && (await findSameSong(m[2].replace(/-/g, ' '), m[1].replace(/-/g, ' '), safeFetch).catch(() => null));
+      if (!alt) throw new Error(e.message + '. Também não achei em outra fonte: abra o site, copie a letra e cole em Colar texto.');
+      source = alt;
+    }
     const p = parseSong(source);
     const dup = repo.findDuplicate(p.title || '', p.artist || '');
     ok(res, [{ from: req.body.url, source, title: p.title, artist: p.artist, sections: p.sections.length,
       slides: buildSlides(p, { maxLines: 2 }).length, hasEn: p.hasEn, duplicateId: dup?.id || null, action: dup ? 'skip' : 'create' }]);
   }));
   // Buscar letra na internet e importar com 1 clique
-  app.get('/api/lyrics/search', wrap(async (req, res) => ok(res, await searchLyricsOnline(req.query.q))));
+  app.get('/api/lyrics/search', wrap(async (req, res) => ok(res, await searchLyricsOnline(req.query.q, { fetchImpl: safeFetch }))));
   app.post('/api/lyrics/import', wrap(async (req, res) => {
     const url = String(req.body.url || '');
-    if (!/^(https?:\/\/|ovh:)/.test(url)) throw new Error('Resultado inválido');
-    const source = await fetchOnlineResult(url, { fetchImpl: safeFetch });
+    if (!/^(https?:\/\/|ovh:|lrclib:)/.test(url)) throw new Error('Resultado inválido');
+    const source = await fetchOnlineResult(url, { fetchImpl: safeFetch, title: String(req.body.title || ''), artist: String(req.body.artist || '') });
     const p = parseSong(source);
     const dup = repo.findDuplicate(p.title || '', p.artist || '');
     if (dup && !req.body.force) return ok(res, { id: dup.id, existed: true });
-    ok(res, { id: repo.createSong(source, {}), existed: false });
+    const id = repo.createSong(source, {});
+    queueOfficial(id);
+    ok(res, { id, existed: false });
   }));
   app.post('/api/import/commit', wrap((req, res) => {
     let created = 0, replaced = 0;
     for (const it of req.body.items || []) {
       if (!it.source) continue;
-      if (it.action === 'create') { repo.createSong(it.source); created++; }
+      if (it.action === 'create') { queueOfficial(repo.createSong(it.source)); created++; }
       if (it.action === 'replace' && it.duplicateId) { repo.updateSong(it.duplicateId, it.source, {}); replaced++; }
     }
     ok(res, { created, replaced });
@@ -1774,6 +1788,54 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const out = insertTranslations(base, new Map(lyric.map((l, k) => [l.i, ens[k]])));
     return setEnStatus(out, 'oficial');
   }
+  // ---------- Inglês oficial (versões de músicas em inglês) ----------
+  const officialTried = new Map(); // id → quando tentou (não fica tentando de novo toda hora)
+  async function officialSource(song) {
+    if (!song || song.has_en) return null;
+    const p = parseSong(song.source);
+    const lyric = lyricLines(stripEn(song.source)).lyric.map((l) => l.text);
+    if (!lyric.length || looksEnglish(lyric.join('\n'))) return null; // já é em inglês
+    const last = officialTried.get(song.id);
+    if (last && Date.now() - last < 6 * 3600e3) return null;
+    officialTried.set(song.id, Date.now());
+    const found = await findOfficialEnglish({ title: p.title, artist: p.artist, firstLines: lyric.slice(0, 8).join('\n'), conf: aiConf(), fetchImpl: safeFetch });
+    if (!found) return null;
+    const source = await alignSource(song.source, found.lyrics);
+    io.emit('en-found', { id: song.id, title: p.title, original: found.title, artist: found.artist, from: found.from });
+    return { source, found };
+  }
+  // ao importar: procura o inglês oficial em segundo plano (sem traduzir; a tradução fica para quando for usar)
+  const offQueue = [];
+  let offBusy = false;
+  function queueOfficial(id) {
+    if (!id || repo.getSetting('official_en', '1') !== '1') return;
+    offQueue.push(id);
+    if (offBusy) return;
+    offBusy = true;
+    (async () => {
+      while (offQueue.length) {
+        const sid = offQueue.shift();
+        try {
+          const song = repo.getSong(sid);
+          const r = await officialSource(song);
+          if (r) { repo.updateSong(sid, r.source, { theme_id: song.theme_id }); handleCmd({ type: 'reload-song', id: sid }); io.emit('songs-changed', { id: sid }); }
+        } catch (e) { console.log('  Inglês oficial:', e.message); }
+      }
+      offBusy = false;
+    })();
+  }
+  app.post('/api/en/find', wrap(async (req, res) => {
+    const source = String(req.body.source || '');
+    const p = parseSong(source);
+    const lyric = lyricLines(stripEn(source)).lyric.map((l) => l.text);
+    const enTitle = String(req.body.enTitle || '').trim();
+    // o operador escreveu o nome em inglês ("I Surrender" ou "I Surrender - Hillsong"): procura direto
+    const found = enTitle
+      ? await fetchEnglishLyrics({ title: enTitle.split(/\s+[-–]\s+/)[0], artist: enTitle.split(/\s+[-–]\s+/)[1] || '' }, safeFetch)
+      : await findOfficialEnglish({ title: p.title || '', artist: p.artist || '', firstLines: lyric.slice(0, 8).join('\n'), conf: aiConf(), fetchImpl: safeFetch });
+    if (!found) throw new Error(aiConf().apiKey ? 'Não achei a letra original em inglês. Se souber o nome em inglês, escreva no campo e procure de novo, ou cole a letra.' : 'Não achei. Escreva o nome da música em inglês (ex.: I Surrender) ou cadastre a chave da IA em Configurações para o sistema descobrir sozinho.');
+    ok(res, { source: await alignSource(source, found.lyrics), found: { title: found.title, artist: found.artist, from: found.from } });
+  }));
   async function autoTranslateSource(source) {
     const miss = missingTranslations(source);
     if (!miss.length) return null;

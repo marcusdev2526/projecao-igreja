@@ -1942,3 +1942,6 @@ body.right-min #library > :not(.rail) { display: none !important; }
 /* selo do telão em azul-gelo enquanto congelado */
 .top .conn-chip.on.frozen { background: rgba(42,143,208,.16); border-color: #2a8fd0; color: #9fe0ff; }
 .top .conn-chip.on.frozen i { background: #5cc8ff; box-shadow: 0 0 8px #5cc8ff; }
+.en-find { display: flex; gap: 8px; }
+.en-find .search { flex: 1; }
+#enFound { color: #ffb4a8; margin-top: -2px; }

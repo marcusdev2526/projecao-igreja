@@ -137,7 +137,7 @@ function webBlock(q) {
       }).join('')
         : '<div class="empty">Nada encontrado. Tente com o nome do cantor, ex.: “Santo és Fernandinho”, ou um trecho da letra.</div>') + '</div>';
   }
-  return `<button class="web-btn" id="webSearchBtn">${WEB_ICON}<span>Buscar <b>“${esc(q)}”</b> na internet</span><small>Letras.mus.br e outros</small></button>`;
+  return `<button class="web-btn" id="webSearchBtn">${WEB_ICON}<span>Buscar <b>“${esc(q)}”</b> na internet</span><small>Letras.mus.br, LRCLIB e outros</small></button>`;
 }
 // já está na biblioteca? (importado agora, ou mesmo título e cantor)
 const imported = new Map(); // link → id do louvor
@@ -211,7 +211,7 @@ $('songList').addEventListener('click', async (e) => {
   if (b.dataset.wact === 'svc' && have) return addSongToService(have);
   b.disabled = true; const old = b.textContent; b.textContent = 'Baixando…';
   try {
-    const j = await api('/api/lyrics/import', { method: 'POST', body: { url: r.url } });
+    const j = await api('/api/lyrics/import', { method: 'POST', body: { url: r.url, title: r.title, artist: r.artist } });
     imported.set(r.url, j.id);
     justIn.add(j.id);
     // continua na mesma busca: o louvor aparece em cima (na biblioteca) e a lista da internet fica, marcada
@@ -1118,11 +1118,34 @@ $('editor').addEventListener('close', () => { edUndo = []; $('edUndo').disabled 
 // Inglês oficial: encaixa a letra original nas linhas em português
 $('edOfficial').onclick = () => {
   $('enUrl').value = '';
+  $('enName').value = '';
+  $('enFound').hidden = true;
   $('enText').value = '';
   $('enHint').textContent = aiState.hasKey ? 'A IA encaixa cada linha no lugar certo.' : 'Sem a chave da IA: uma linha em inglês para cada linha em português.';
   $('enDlg').showModal();
 };
 $('enAuto').onclick = () => { $('enDlg').close(); $('edTr').click(); };
+// Procura a letra ORIGINAL em inglês (LRCLIB e outras fontes abertas) e encaixa nas linhas em português
+$('enFind').onclick = async () => {
+  const btn = $('enFind');
+  btn.disabled = true; btn.textContent = 'Procurando…';
+  $('enFound').hidden = true;
+  try {
+    const { source, found } = await api('/api/en/find', { method: 'POST', body: { source: $('edSource').value, enTitle: $('enName').value.trim() } });
+    $('enDlg').close();
+    edSet(source, `Letra original encaixada: ${found.title}${found.artist ? ' — ' + found.artist : ''} (${found.from}). Confira na prévia PT+EN e salve; ↶ desfaz.`);
+    edMode = 'pt-en';
+    renderEditorPreview();
+  } catch (e) {
+    $('enFound').hidden = false;
+    $('enFound').textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Procurar original';
+  }
+};
+$('enName').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('enFind').click(); } };
+// inglês oficial achado sozinho depois de importar
+socket.on('en-found', (f) => toast(`Inglês oficial colocado em “${f.title}”: ${f.original}${f.artist ? ' — ' + f.artist : ''}`));
 $('enCancel').onclick = () => $('enDlg').close();
 $('enGo').onclick = async () => {
   const btn = $('enGo');

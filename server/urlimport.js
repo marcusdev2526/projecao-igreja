@@ -150,6 +150,28 @@ async function searchOvh(q, fetchImpl) {
   return (j.data || []).slice(0, 8).map((d) => ({ source: 'lyrics.ovh', title: d.title, artist: d.artist?.name || '', url: `ovh:${d.artist?.name || ''}|${d.title}` }));
 }
 
+// LRCLIB (banco de letras aberto e gratuito, com muitos louvores em português e em inglês)
+const lrcRow = (d) => ({ source: 'LRCLIB', title: d.trackName || d.name, artist: d.artistName || '', url: 'lrclib:' + d.id });
+export async function searchLrclib(q, fetchImpl, params = null) {
+  const qs = params ? new URLSearchParams(params).toString() : 'q=' + encodeURIComponent(q);
+  const arr = JSON.parse(await getText('https://lrclib.net/api/search?' + qs, 9000, fetchImpl));
+  const seen = new Set();
+  return (Array.isArray(arr) ? arr : [])
+    .filter((d) => d && !d.instrumental && (d.plainLyrics || d.syncedLyrics) && d.id)
+    .filter((d) => { const k = (d.trackName + '|' + d.artistName).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 8)
+    .map((d) => ({ ...lrcRow(d), lyrics: d.plainLyrics || lrcToPlain(d.syncedLyrics) }));
+}
+const lrcToPlain = (lrc) => String(lrc || '').split('\n').map((l) => l.replace(/^\s*\[[\d:.]+\]\s*/, '')).join('\n');
+// letra sem marcação de tempo → estrofes separadas por linha em branco
+const plainLyrics = (t) => normalizeImported(String(t || '').replace(/\r/g, ''));
+async function fetchLrclib(id, fetchImpl) {
+  const d = JSON.parse(await getText('https://lrclib.net/api/get/' + encodeURIComponent(id), 12000, fetchImpl));
+  const lyrics = plainLyrics(d.plainLyrics || lrcToPlain(d.syncedLyrics));
+  if (!lyrics) throw new Error('Letra não encontrada');
+  return `${d.trackName || d.name}\nArtista: ${d.artistName || ''}\nNotas: importado de lrclib.net\n\n${lyrics}\n`;
+}
+
 // Busca por um TRECHO da letra (ex.: um verso do meio da música): procura páginas do Letras.mus.br
 // num buscador da web e devolve as músicas encontradas.
 const slugName = (s) => decodeURIComponent(s || '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
@@ -191,16 +213,29 @@ export async function searchLyricsOnline(q, { fetchImpl = fetch } = {}) {
   if (q.length < 2) return [];
   // 4 palavras ou mais parece trecho de letra: também procura pela letra
   const lyricLike = q.split(/\s+/).length >= 4;
-  const [a, b, c] = await Promise.allSettled([searchLetras(q, fetchImpl), searchOvh(q, fetchImpl), lyricLike ? searchByLyric(q, fetchImpl) : Promise.resolve([])]);
+  const [a, b, c, d] = await Promise.allSettled([searchLetras(q, fetchImpl), searchOvh(q, fetchImpl), lyricLike ? searchByLyric(q, fetchImpl) : Promise.resolve([]), searchLrclib(q, fetchImpl)]);
   const val = (x) => (x.status === 'fulfilled' ? x.value : []);
-  const out = lyricLike ? [...val(c), ...val(a), ...val(b)] : [...val(a), ...val(b)];
-  if (!out.length && a.status === 'rejected' && b.status === 'rejected') throw new Error('Não consegui buscar na internet (sem conexão ou sites fora do ar)');
+  const lrc = val(d).map(({ lyrics, ...r }) => r);
+  const out = lyricLike ? [...val(c), ...val(a), ...lrc, ...val(b)] : [...val(a), ...lrc, ...val(b)];
+  if (!out.length && [a, b, d].every((x) => x.status === 'rejected')) throw new Error('Não consegui buscar na internet (sem conexão ou sites fora do ar)');
   const seen = new Set();
   return out.filter((r) => { const k = (r.title + '|' + r.artist).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 18);
 }
 
 // Baixa a letra de um resultado da busca (link de página ou ovh:artista|título)
-export async function fetchOnlineResult(url, { fetchImpl = fetch } = {}) {
+export async function fetchOnlineResult(url, { fetchImpl = fetch, title = '', artist = '' } = {}) {
+  if (url.startsWith('lrclib:')) return fetchLrclib(url.slice(7), fetchImpl);
+  if (/^https?:/i.test(url)) {
+    try {
+      return await fetchLyrics(url, { fetchImpl });
+    } catch (e) {
+      // o site recusou (ex.: erro 403) ou está fora do ar: procura a mesma música no LRCLIB
+      if (!title) throw e;
+      const alt = await findSameSong(title, artist, fetchImpl).catch(() => null);
+      if (!alt) throw new Error(e.message + '. Também não achei essa música no LRCLIB: abra o site, copie a letra e cole em Importar › Colar texto.');
+      return alt;
+    }
+  }
   if (url.startsWith('ovh:')) {
     const [artist, title] = url.slice(4).split('|');
     const j = JSON.parse(await getText(`https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`, 12000, fetchImpl));
@@ -209,4 +244,16 @@ export async function fetchOnlineResult(url, { fetchImpl = fetch } = {}) {
     return `${title}\nArtista: ${artist}\nNotas: importado de lyrics.ovh\n\n${lyrics}\n`;
   }
   return fetchLyrics(url, { fetchImpl });
+}
+
+const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// mesma música (título igual; cantor igual quando dá para conferir) em outra fonte
+export async function findSameSong(title, artist, fetchImpl = fetch) {
+  const list = await searchLrclib(`${title} ${artist}`.trim(), fetchImpl).catch(() => []);
+  const more = list.length ? [] : await searchLrclib(title, fetchImpl).catch(() => []);
+  const all = [...list, ...more];
+  const t = fold(title), a = fold(artist);
+  const hit = all.find((r) => fold(r.title) === t && (!a || fold(r.artist).includes(a.split(' ')[0]) || a.includes(fold(r.artist).split(' ')[0]))) || all.find((r) => fold(r.title) === t);
+  if (!hit) return null;
+  return `${hit.title}\nArtista: ${hit.artist}\nNotas: importado de lrclib.net\n\n${plainLyrics(hit.lyrics)}\n`;
 }
