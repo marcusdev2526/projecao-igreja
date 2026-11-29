@@ -139,6 +139,13 @@ export function initOrganize(ctx) {
     $('pvFrame').classList.toggle('dual', !!s.frozen);
     if (s.frozen && !$('prepPreview').src) $('prepPreview').src = '/screen.html?embed&real';
     document.body.classList.toggle('is-frozen', !!s.frozen);
+    // faixa de aviso em TODAS as telas (Início, Bíblia completa…): não dá para esquecer que está congelado
+    $('frozenStrip').hidden = !s.frozen;
+    $('frozenStrip').classList.toggle('reh', !!s.rehearsal);
+    $('fzTitle').textContent = s.rehearsal ? 'MODO ENSAIO' : 'TELÃO CONGELADO';
+    $('fzText').textContent = s.rehearsal ? 'o telão está parado; a equipe passa só na prévia e no retorno' : 'o que você passar agora não aparece para o público' + (s.screenVideo ? ' · o vídeo continua tocando no telão' : '');
+    $('fzRelease').textContent = s.rehearsal ? 'Sair do ensaio' : 'Soltar no telão';
+    $('screenWarn').classList.toggle('frozen', !!s.frozen);
     // Congelado com letra no telão: controle próprio do telão embaixo do monitor "No telão"
     const sc = s.frozen && s.screen?.navigable ? s.screen : null;
     $('liveNav').hidden = !sc;

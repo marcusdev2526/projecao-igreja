@@ -40,7 +40,20 @@ const toast = (msg) => {
 
 const socket = io();
 socket.on('auth', (a) => { if (!a.control) location.href = '/entrar.html?next=' + encodeURIComponent(location.pathname); });
-const cmd = (c) => socket.emit('cmd', c);
+// Passou algo (Bíblia, louvor, próximo…) com o telão congelado: avisa, porque o público não está vendo
+const PROJECTS = new Set(['item', 'song', 'bible', 'goto', 'media', 'deck', 'next', 'prev']);
+let fzWarnAt = 0;
+const cmd = (c) => {
+  socket.emit('cmd', c);
+  const B = document.body.classList;
+  // (com letra congelada, ← → passam no próprio telão: aí não é engano)
+  if (B.contains('is-frozen') && PROJECTS.has(c?.type) && !((c.type === 'next' || c.type === 'prev') && B.contains('screen-nav'))) {
+    const strip = document.getElementById('frozenStrip');
+    strip?.classList.remove('shake'); void strip?.offsetWidth; strip?.classList.add('shake');
+    // na Bíblia completa (sem os dois monitores à vista) também aparece uma mensagem
+    if (!document.getElementById('bibleView').hidden && Date.now() - fzWarnAt > 6000) { fzWarnAt = Date.now(); toast('O telão está CONGELADO: isso só aparece para o público quando você soltar (botão “Soltar no telão” no topo)'); }
+  }
+};
 let live = null; // estado do servidor
 let service = null; // culto aberto
 let selected = null; // {item, slides}
@@ -679,11 +692,17 @@ $('clearBtn').onclick = () => cmd({ type: 'clear' });
 $('openScreen').onclick = () => window.open('/screen.html', 'telao', 'popup,width=1280,height=720');
 // Aviso: telão fechado / painel sem conexão com o servidor
 // Selo do telão: vermelho = fechado (clique abre) · verde = projetando
+let chipN = 0, chipFrozen = false;
+function paintChip() {
+  const on = chipN > 0;
+  $('screenWarn').innerHTML = on ? `<i></i>${chipFrozen ? 'Congelado' : 'Projetando'}${chipN > 1 ? ' · ' + chipN + ' telas' : ''}<b class="caret">▾</b>` : '<i></i>Telão fechado · abrir';
+}
+socket.on('state', (s) => { if (chipFrozen !== !!s.frozen) { chipFrozen = !!s.frozen; paintChip(); } });
 socket.on('screens', (n) => {
   const on = n > 0;
   $('screenWarn').hidden = false;
   $('screenWarn').classList.toggle('on', on);
-  $('screenWarn').innerHTML = on ? `<i></i>Projetando${n > 1 ? ' · ' + n + ' telas' : ''}<b class="caret">▾</b>` : '<i></i>Telão fechado · abrir';
+  chipN = n; paintChip();
   $('screenWarn').title = on ? 'O telão está aberto. Clique para fechar ou mostrar o telão.' : 'Nenhuma janela do telão está aberta. Clique para abrir.';
 });
 // Telão aberto: o selo verde vira um menu (fechar o telão, abrir/trazer de novo)
@@ -1709,3 +1728,9 @@ initHelp();
   new ResizeObserver(later).observe(top);
   new MutationObserver((ms) => { if (ms.some((m) => m.target !== top)) later(); }).observe(top, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
   document.fonts?.ready.then(later); fit(); }
+
+// botão da faixa "Telão congelado": solta (ou sai do ensaio) de qualquer tela
+document.getElementById('fzRelease').onclick = () => {
+  if (document.getElementById('frozenStrip').classList.contains('reh')) cmd({ type: 'rehearsal', value: false });
+  cmd({ type: 'freeze', value: false });
+};

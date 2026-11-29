@@ -1922,3 +1922,23 @@ body.right-min #library > :not(.rail) { display: none !important; }
 #itemList .item .info { min-width: 0; flex: 1; }
 #itemList .item .a { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
 #itemList .item .a .badge { flex: none; }
+
+/* ================= Faixa "TELÃO CONGELADO" (aparece em todas as telas) ================= */
+.frozen-strip { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px; min-height: 36px; box-sizing: border-box;
+  background: linear-gradient(90deg, #0d3a5c, #0b5a86 50%, #0d3a5c); color: #e6f5ff; font-size: 13px; border-bottom: 1px solid #2a8fd0; }
+.frozen-strip[hidden] { display: none; }
+.frozen-strip svg { width: 17px; height: 17px; fill: none; stroke: #9fe0ff; stroke-width: 2; stroke-linecap: round; flex: none; animation: fz-spin 6s linear infinite; }
+.frozen-strip b { letter-spacing: .06em; font-size: 12.5px; white-space: nowrap; }
+.frozen-strip span { opacity: .85; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frozen-strip button { margin-left: auto; flex: none; height: 26px; padding: 0 14px; border-radius: 7px; border: 0; background: #fff; color: #0b4f78; font: 700 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
+.frozen-strip button:hover { background: #dff3ff; }
+.frozen-strip.reh { background: linear-gradient(90deg, #4a3a0a, #6b5210 50%, #4a3a0a); border-bottom-color: #c99a1c; }
+.frozen-strip.reh svg { stroke: #ffd767; }
+.frozen-strip.reh button { color: #6b5210; }
+.frozen-strip.shake { animation: fz-shake .5s ease; }
+.frozen-strip.shake b { color: #fff; }
+@keyframes fz-shake { 0%, 100% { transform: none; filter: none; } 20% { transform: translateX(-6px); filter: brightness(1.5); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); filter: brightness(1.4); } 80% { transform: translateX(3px); } }
+@keyframes fz-spin { to { transform: rotate(360deg); } }
+/* selo do telão em azul-gelo enquanto congelado */
+.top .conn-chip.on.frozen { background: rgba(42,143,208,.16); border-color: #2a8fd0; color: #9fe0ff; }
+.top .conn-chip.on.frozen i { background: #5cc8ff; box-shadow: 0 0 8px #5cc8ff; }
