@@ -1664,7 +1664,7 @@ addEventListener('focus', upTick);
 initOrganize({ api, cmd, toast, esc, socket, getService: () => service, openService, loadServices, getLive: () => live, renderItems: () => service && renderItems(), BLOCK_COLORS });
 initExtras({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live });
 MEDIA = initMedia({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live, selectItem: (id) => selectItem(id) });
-initBibleView({ api, cmd, toast, esc, getLive: () => live, getService: () => service, openService, loadVersions, onState: (fn) => socket.on('state', fn) });
+initBibleView({ api, cmd, toast, esc, getLive: () => live, getService: () => service, openService, loadVersions, onState: (fn) => socket.on('state', fn), itemBadge: (it) => (MEDIA ? MEDIA.badge(it) : ''), openItem: (id) => { goView('inicio'); selectItem(id); } });
 // "×" para apagar a busca de uma vez (biblioteca, mídia e Bíblia)
 for (const id of ['search', 'mediaSearch', 'bvQ']) {
   const inp = $(id);
