@@ -1987,3 +1987,12 @@ body.right-min #library > :not(.rail) { display: none !important; }
 .vrow .vadd { font-weight: 700; line-height: 1; }
 .vrow .vadd:hover, .vrow .vadd.on:hover { background: #b88cff; border-color: #b88cff; color: #fff; }
 .bv-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* arrastar versículo → projeção */
+.vrow[draggable="true"] { cursor: grab; }
+.vrow.dragging { opacity: .45; }
+.bv-drag, .bv-fly { position: fixed; z-index: 400; padding: 7px 12px; border-radius: 9px; background: #b88cff; color: #fff; font: 700 13px Inter, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.4); pointer-events: none; white-space: nowrap; }
+.bv-drag { top: -100px; left: -100px; }
+.bv-fly { transition: left .55s cubic-bezier(.5,0,.2,1), top .55s cubic-bezier(.5,0,.2,1), width .55s, opacity .55s, transform .55s; overflow: hidden; text-overflow: ellipsis; }
+.bv-svc.drop-ready { box-shadow: inset 0 0 0 2px rgba(184,140,255,.35); }
+.bv-svc.drop-over { box-shadow: inset 0 0 0 2px #b88cff; background: color-mix(in srgb, #b88cff 7%, var(--panel)); }
+.bvs-drop { height: 3px; border-radius: 2px; background: #b88cff; margin: 1px 4px; box-shadow: 0 0 8px #b88cff; flex: none; }

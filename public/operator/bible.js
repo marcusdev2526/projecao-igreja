@@ -61,7 +61,7 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
       .map((v) => {
         const en = st.second.get(v.verse);
         const fav = isFav(book, chapter, v.verse);
-        return `<div class="vrow" data-v="${v.verse}"><span class="n">${v.verse}</span><div class="t">${esc(v.text)}${en ? `<div class="en">${esc(en)}</div>` : ''}</div>
+        return `<div class="vrow" draggable="true" data-v="${v.verse}"><span class="n">${v.verse}</span><div class="t">${esc(v.text)}${en ? `<div class="en">${esc(en)}</div>` : ''}</div>
           <div class="vacts"><button class="vadd ${inSvc(book, chapter, v.verse) ? 'on' : ''}" data-add="${v.verse}" title="${inSvc(book, chapter, v.verse) ? 'Já está na projeção do culto' : 'Pôr na projeção do culto (para passar depois)'}">${inSvc(book, chapter, v.verse) ? '✓' : '+'}</button>
           <button class="star ${fav ? 'on' : ''}" data-star="${v.verse}" title="Favorito">${fav ? '★' : '☆'}</button></div></div>`;
       })
@@ -117,7 +117,7 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
   };
   $('bvList').onclick = async (e) => {
     const add = e.target.closest('[data-add]');
-    if (add) return addVerse(+add.dataset.add);
+    if (add) return addVerse(+add.dataset.add, { from: add.closest('.vrow') });
     const star = e.target.closest('[data-star]');
     if (star) {
       st.favs = await api('/api/bible/favorites', { method: 'POST', body: { book: st.book, chapter: st.chapter, verse: +star.dataset.star } });
@@ -178,15 +178,20 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
     return !!getService()?.items.some((it) => it.kind === 'bible' && (({ book, chapter, verse }) => book === b && chapter === c && verse === v)(bibleOf(it)));
   }
   // entra no fim do bloco "Palavra" (se o culto tiver), senão no fim do culto
-  async function addVerse(verse) {
+  // pos: índice na lista do culto onde entra (arrastando); sem pos: fim do bloco Palavra / fim do culto
+  async function addVerse(verse, { pos = null, from = null } = {}) {
     const svc = getService();
     if (!svc) return toast('Abra um culto primeiro');
     const ref = refText(st.book, st.chapter, verse);
     if (inSvc(st.book, st.chapter, verse)) return toast(`${ref} já está na projeção`);
     const { id } = await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'bible', title: ref, text: JSON.stringify({ book: st.book, chapter: st.chapter, verse }) } });
+    flyTo(from);
     const ids = svc.items.map((i) => i.id);
     const word = svc.items.findIndex((i) => i.kind === 'block' && /palavra|prega|mensagem|ministra/i.test(i.title || ''));
-    if (word >= 0) {
+    if (pos != null && pos < ids.length) {
+      ids.splice(pos, 0, id);
+      await api(`/api/services/${svc.id}/reorder`, { method: 'POST', body: { ids } }).catch(() => {});
+    } else if (pos == null && word >= 0) {
       let end = word + 1;
       while (end < svc.items.length && svc.items[end].kind !== 'block') end++;
       ids.splice(end, 0, id);
@@ -199,6 +204,78 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
     toast(`${ref} está na projeção do culto`);
   }
   let flashId = null;
+  // o versículo "voa" até a coluna da projeção
+  function flyTo(el) {
+    if (!el || $('bibleView').classList.contains('svc-min') && !$('bvSvc')) return;
+    const a = el.getBoundingClientRect(), b = $('bvSvcList').getBoundingClientRect();
+    const g = document.createElement('div');
+    g.className = 'bv-fly';
+    g.textContent = refText(st.book, st.chapter, +el.dataset.v);
+    Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px' });
+    document.body.appendChild(g);
+    requestAnimationFrame(() => {
+      Object.assign(g.style, { left: b.left + 8 + 'px', top: Math.min(b.bottom - 40, b.top + 12 + (getService()?.items.length || 0) * 38) + 'px', width: Math.max(120, b.width - 16) + 'px', opacity: '.2', transform: 'scale(.9)' });
+    });
+    setTimeout(() => g.remove(), 650);
+  }
+  // ---------- Arrastar o versículo para a projeção ----------
+  let dragV = null;
+  $('bvList').addEventListener('dragstart', (e) => {
+    const row = e.target.closest('.vrow');
+    if (!row) return;
+    dragV = +row.dataset.v;
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain', refText(st.book, st.chapter, dragV));
+    const g = document.createElement('div');
+    g.className = 'bv-drag';
+    g.textContent = refText(st.book, st.chapter, dragV);
+    document.body.appendChild(g);
+    e.dataTransfer.setDragImage(g, 20, 16);
+    setTimeout(() => g.remove(), 0);
+    row.classList.add('dragging');
+    $('bvSvc').classList.add('drop-ready');
+  });
+  $('bvList').addEventListener('dragend', (e) => {
+    e.target.closest('.vrow')?.classList.remove('dragging');
+    $('bvSvc').classList.remove('drop-ready', 'drop-over');
+    dropLine.remove();
+    dragV = null;
+  });
+  const dropLine = document.createElement('div');
+  dropLine.className = 'bvs-drop';
+  // posição de soltar: entre os itens (linha roxa mostra onde entra)
+  function dropPos(e) {
+    const rows = [...$('bvSvcList').querySelectorAll('.bvs-it, .bvs-block')];
+    const svc = getService();
+    for (const r of rows) {
+      const rc = r.getBoundingClientRect();
+      if (e.clientY < rc.top + rc.height / 2) {
+        const id = +r.dataset.id;
+        return { el: r, idx: svc.items.findIndex((i) => i.id === id) };
+      }
+    }
+    return { el: null, idx: svc?.items.length ?? 0 };
+  }
+  $('bvSvc').addEventListener('dragover', (e) => {
+    if (dragV == null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    $('bvSvc').classList.add('drop-over');
+    if ($('bibleView').classList.contains('svc-min')) return;
+    const { el } = dropPos(e);
+    if (el) el.before(dropLine); else $('bvSvcList').append(dropLine);
+  });
+  $('bvSvc').addEventListener('dragleave', (e) => { if (!$('bvSvc').contains(e.relatedTarget)) { $('bvSvc').classList.remove('drop-over'); dropLine.remove(); } });
+  $('bvSvc').addEventListener('drop', (e) => {
+    if (dragV == null) return;
+    e.preventDefault();
+    const v = dragV;
+    const min = $('bibleView').classList.contains('svc-min');
+    const { idx } = min ? { idx: null } : dropPos(e);
+    dropLine.remove();
+    $('bvSvc').classList.remove('drop-ready', 'drop-over');
+    addVerse(v, { pos: idx });
+  });
   // começo do texto de cada leitura (para saber qual é sem abrir)
   const vtCache = new Map();
   const loadingCh = new Set();
@@ -224,7 +301,7 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
     const nBible = items.filter((i) => i.kind === 'bible').length;
     $('bvSvcFoot').hidden = nBible > 2;
     $('bvSvcList').innerHTML = items.length ? items.map((it) => {
-      if (it.kind === 'block') return `<div class="bvs-block" style="--bc:${BLOCK_C[bibleOf(it).color] || BLOCK_C.outro}">${esc(it.title)}</div>`;
+      if (it.kind === 'block') return `<div class="bvs-block" data-id="${it.id}" style="--bc:${BLOCK_C[bibleOf(it).color] || BLOCK_C.outro}">${esc(it.title)}</div>`;
       const isB = it.kind === 'bible';
       const b = isB ? bibleOf(it) : null;
       const here = isB && b.book === st.book && b.chapter === st.chapter;
