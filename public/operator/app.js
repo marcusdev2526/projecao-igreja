@@ -695,13 +695,15 @@ $('screenWarn').onclick = (e) => {
   m.className = 'scr-menu';
   m.innerHTML = `<button data-s="front"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mostrar o telão<small>Traz a janela do telão (no projetor, em tela cheia)</small></button>
     <button data-s="close" class="danger"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Fechar o telão<small>Fecha a janela do projetor. O sistema continua aberto.</small></button>`;
+  if (/Electron/i.test(navigator.userAgent) && !window.projApp) m.insertAdjacentHTML('beforeend', '<div class="scr-note"><b>Para escolher o monitor do telão:</b> feche o aplicativo e abra de novo (a atualização da troca de monitor só vale depois disso).</div>');
   // no aplicativo do Windows: escolher em qual monitor o telão fica
   if (window.projApp) {
     window.projApp.telaoInfo().then((inf) => {
       const opts = inf.displays.map((d) => `<button data-mon="${d.id}" class="mon ${inf.pref === d.id || (inf.pref === 'auto' && d.telao) ? 'cur' : ''}" ${d.panel ? 'disabled' : ''}><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Monitor ${d.n} · ${d.w}×${d.h}<small>${d.panel ? 'é onde está o painel' : d.telao ? 'o telão está aqui' : d.primary ? 'principal do Windows' : 'projetor / TV'}${d.label ? ' · ' + esc(d.label) : ''}</small></button>`).join('');
       m.insertAdjacentHTML('beforeend', `<div class="scr-sep">Telão em qual monitor?</div>${opts}
         <button data-mon="auto" class="mon ${inf.pref === 'auto' ? 'cur' : ''}"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/><circle cx="12" cy="12" r="3"/></svg>Automático<small>Sempre o monitor que não tem o painel</small></button>
-        <button data-mon="janela" class="mon ${inf.pref === 'janela' ? 'cur' : ''}"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>Janela (sem tela cheia)<small>Para testar com um monitor só · Ctrl+Alt+T também tira da tela cheia</small></button>`);
+        <button data-mon="janela" class="mon ${inf.pref === 'janela' ? 'cur' : ''}"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>Janela (sem tela cheia)<small>Para testar com um monitor só · Ctrl+Alt+T também tira da tela cheia</small></button>
+        <div class="scr-note">Atalhos: <b>Ctrl+Alt+M</b> passa o telão para o próximo monitor · botão direito em cima do telão também escolhe.</div>`);
       if (inf.displays.length < 2) m.insertAdjacentHTML('beforeend', '<div class="scr-note">Só 1 monitor ligado. Para usar o projetor, aperte Windows+P e escolha <b>Estender</b>.</div>');
     }).catch(() => {});
   }

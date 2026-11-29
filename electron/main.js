@@ -165,6 +165,7 @@ function openPanel() {
   panel.on('closed', () => { panel = null; app.quit(); });
   // painel mudou de monitor: o telão vai para o outro
   panel.on('moved', () => { if (tel) placeTelao(); });
+  panel.on('maximize', () => { if (tel) setTimeout(() => placeTelao(), 300); });
   panel.loadURL(BASE + '/');
 }
 // Telão: tela cheia no outro monitor (projetor/TV); com um monitor só, abre como janela comum ao lado do painel
@@ -174,7 +175,8 @@ function openTelao() {
   lock(tel);
   tel.on('page-title-updated', (e) => e.preventDefault());
   tel.on('closed', () => { tel = null; });
-  tel.once('ready-to-show', () => { placeTelao(); tel.show(); if (panel) panel.focus(); });
+  tel.webContents.on('context-menu', () => telaoMenu());
+  tel.once('ready-to-show', () => { placeTelao(true); tel.show(); if (panel) panel.focus(); });
   tel.loadURL(BASE + '/screen.html');
 }
 function telaoWindowed() {
@@ -186,15 +188,43 @@ function telaoWindowed() {
   panel?.show();
   panel?.focus();
 }
-function placeTelao() {
+function placeTelao(force = false) {
   if (!tel || tel.isDestroyed()) return;
   const d = telaoDisplay();
-  if (!d) return telaoWindowed();
+  if (!d) { if (tel.isFullScreen() || force) telaoWindowed(); return; }
   tel.setAlwaysOnTop(false);
+  const cur = screen.getDisplayMatching(tel.getBounds());
+  if (!force && tel.isFullScreen() && cur.id === d.id) return; // já está certo: não mexe (evita piscar)
   if (tel.isFullScreen()) tel.setFullScreen(false);
   tel.setBounds(d.bounds);
   tel.setFullScreen(true);
   panel?.focus();
+}
+// Botão direito em cima do telão: escolher o monitor, deixar em janela ou fechar
+function telaoMenu() {
+  const inf = displaysInfo();
+  const pick = (t) => () => { writePref({ telao: t }); placeTelao(true); };
+  Menu.buildFromTemplate([
+    { label: 'Telão em qual monitor?', enabled: false },
+    ...inf.displays.map((d) => ({ label: `Monitor ${d.n} · ${d.w}×${d.h}${d.panel ? ' (painel)' : ''}${d.telao ? '  ✓' : ''}`, enabled: !d.panel, click: pick(d.id) })),
+    { label: 'Automático (o monitor sem o painel)', type: 'radio', checked: inf.pref === 'auto', click: pick('auto') },
+    { label: 'Janela (sem tela cheia)', type: 'radio', checked: inf.pref === 'janela', click: pick('janela') },
+    { type: 'separator' },
+    { label: 'Mostrar o painel', click: () => { panel?.show(); panel?.focus(); } },
+    { label: 'Fechar o telão', click: () => tel?.close() },
+  ]).popup({ window: tel });
+}
+// Ctrl+Alt+M: passa o telão para o próximo monitor (sem ser o do painel); com um monitor só, alterna janela/tela cheia
+function nextMonitor() {
+  if (!tel) return openTelao();
+  const pd = panelDisplay();
+  const others = screen.getAllDisplays().filter((d) => d.id !== pd.id);
+  if (!others.length) { writePref({ telao: 'janela' }); return telaoWindowed(); }
+  const cur = screen.getDisplayMatching(tel.getBounds());
+  const i = others.findIndex((d) => d.id === cur.id);
+  const next = others[(i + 1) % others.length];
+  writePref({ telao: String(next.id) });
+  placeTelao(true);
 }
 // painel → aplicativo (botão "Projetando ▾" → monitores)
 ipcMain.handle('telao:info', () => displaysInfo());
@@ -202,7 +232,7 @@ ipcMain.handle('telao:set', (_e, target) => {
   target = String(target || 'auto');
   if (target === 'fechar') { tel?.close(); return displaysInfo(); }
   writePref({ telao: target });
-  if (tel) placeTelao(); else openTelao();
+  if (tel) placeTelao(true); else openTelao();
   return displaysInfo();
 });
 
@@ -229,9 +259,10 @@ app.whenReady().then(async () => {
   const relayout = () => setTimeout(() => { if (tel) placeTelao(); else if (telaoDisplay()) openTelao(); }, 900);
   screen.on('display-added', relayout);
   screen.on('display-removed', relayout);
-  screen.on('display-metrics-changed', () => { if (tel) setTimeout(placeTelao, 600); });
+  screen.on('display-metrics-changed', () => { if (tel) setTimeout(() => placeTelao(), 600); });
   // socorro: Ctrl+Alt+T tira o telão da tela cheia e traz o painel (funciona mesmo com o telão por cima)
-  globalShortcut.register('Control+Alt+T', () => { if (tel?.isFullScreen()) telaoWindowed(); else if (tel) placeTelao(); panel?.show(); panel?.focus(); });
+  globalShortcut.register('Control+Alt+T', () => { if (tel?.isFullScreen()) telaoWindowed(); else if (tel) placeTelao(true); panel?.show(); panel?.focus(); });
+  globalShortcut.register('Control+Alt+M', nextMonitor);
 });
 
 app.on('before-quit', () => { quitting = true; try { globalShortcut.unregisterAll(); } catch {} try { server?.kill(); } catch {} });
