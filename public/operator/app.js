@@ -1453,8 +1453,10 @@ const verName = (code) => versions.find((v) => v.code === code)?.name || code;
 async function loadVersions() {
   versions = await api('/api/bible/versions');
   const opts = versions.map((v) => [v.code, `${v.code} · ${v.name}`]);
+  // tradução (embaixo do versículo): só versões em inglês
+  const en = versions.filter((v) => /^en/i.test(v.lang || '')).map((v) => [v.code, `${v.code} · ${v.name}`]);
   fillSelect($('bibleMain'), opts);
-  fillSelect($('bibleSecond'), opts, 'Nenhuma');
+  fillSelect($('bibleSecond'), en, 'Nenhuma');
   for (const id of ['bibleMain', 'bibleSecond']) $(id).insertAdjacentHTML('beforeend', '<option disabled>──────────</option><option value="__more">＋ Baixar mais versões…</option>');
   if (live) { $('bibleMain').value = live.bibleMain; $('bibleSecond').value = live.bibleSecond || ''; }
   $('biVersions').innerHTML = versions.map((v) => `<div class="ver-row"><span><b>${esc(v.code)}</b> · ${esc(v.name)} <span class="muted small">(${v.verses} versículos)</span></span><button class="btn sm danger" data-delv="${esc(v.code)}">Remover</button></div>`).join('');
