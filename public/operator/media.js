@@ -3,6 +3,7 @@ import { sendFiles, pdfToImages } from '/shared/uploader.js';
 import { askText } from '/operator/ask.js';
 
 const ICONS = {
+  draw: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M7.5 8C5 8 5 4 7.5 4 10 4 12 8 12 8s2-4 4.5-4C19 4 19 8 16.5 8"/>',
   song: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   bible: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M12 7v6M9 10h6"/>',
   text: '<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1zM16 9a4 4 0 0 1 0 6"/>',
@@ -19,7 +20,7 @@ const ICONS = {
   pin: '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"/>',
 };
 // Selo colorido por tipo: letra, playback, vídeo, imagem, Bíblia, aviso, sequência, apresentação
-const KIND_NAME = { song: 'Letra de louvor', audio: 'Playback', video: 'Vídeo', image: 'Imagem', bible: 'Bíblia', text: 'Aviso / texto', seq: 'Sequência', deck: 'Apresentação', block: 'Bloco' };
+const KIND_NAME = { draw: 'Sorteio', song: 'Letra de louvor', audio: 'Playback', video: 'Vídeo', image: 'Imagem', bible: 'Bíblia', text: 'Aviso / texto', seq: 'Sequência', deck: 'Apresentação', block: 'Bloco' };
 export const kindBadge = (k, extra = '') => `<span class="kb k-${k}${extra}" title="${KIND_NAME[k] || ''}">${icon(k === 'block' ? 'seq' : k)}</span>`;
 export const icon = (k, cls = 'ki') => `<svg class="${cls}" viewBox="0 0 24 24">${ICONS[k] || ICONS.text}</svg>`;
 const jsonOf = (t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } };
@@ -57,6 +58,7 @@ export function initMedia(ctx) {
     const j = jsonOf(it.text);
     if (it.kind === 'media') return TYPE_LABEL[j.type] || 'Mídia';
     if (it.kind === 'deck') return 'Apresentação' + (j.count ? ` · ${j.count} slides` : '');
+    if (it.kind === 'draw') { const n = (j.names || []).length, w = (j.winners || []).length; return `Sorteio · ${n} ${n === 1 ? 'nome' : 'nomes'}${w ? ` · ${w} sorteado${w > 1 ? 's' : ''}` : ''}`; }
     if (it.kind === 'seq') { const v = (j.items || []).filter((x) => x.type === 'video').length; const n = (j.items || []).length; return `Sequência · ${n} ${n === 1 ? 'item' : 'itens'}${v ? ` (${v} vídeo${v > 1 ? 's' : ''})` : ''}`; }
     return null;
   }

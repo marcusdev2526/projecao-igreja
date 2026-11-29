@@ -385,6 +385,36 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     // mesmo objeto e mesma contagem: o telão nem percebe a troca e o vídeo não engasga
     if (same && (!live.player || (live.player.url === sp.url && live.player.status !== 'playing'))) live.player = sp;
   }
+  // ---------- Sorteio no culto ----------
+  const drawPool = (j) => {
+    const won = new Set((j.winners || []).map((x) => String(x).toLowerCase()));
+    const names = (j.names || []).map((x) => String(x).slice(0, 80)).filter(Boolean);
+    return j.remove === false ? names : names.filter((n) => !won.has(n.toLowerCase()));
+  };
+  function drawReady(item) {
+    const j = jsonOf(item.text);
+    return cleanWidget({ type: 'draw', phase: 'ready', title: j.title || 'Sorteio', prize: j.prize || '', count: drawPool(j).length, past: j.winners || [] });
+  }
+  // ▶ sorteia: escolhe no servidor (aleatório criptográfico) e guarda o ganhador no item
+  function runDraw() {
+    const item = live.itemId && db.prepare('SELECT * FROM service_item WHERE id = ?').get(live.itemId);
+    if (!item || item.kind !== 'draw') return false;
+    const j = jsonOf(item.text);
+    const pool = drawPool(j);
+    if (!pool.length) return false;
+    const winner = pool[crypto.randomInt(pool.length)];
+    const others = pool.filter((n) => n !== winner);
+    const names = [];
+    while (names.length < Math.min(60, others.length)) { const n = others[crypto.randomInt(others.length)]; if (!names.includes(n)) names.push(n); }
+    names.push(winner);
+    const dur = Math.max(3000, Math.min(15000, +j.dur || 7000));
+    live.slides = [{ ...live.slides[0], widget: cleanWidget({ type: 'draw', phase: 'spin', intro: j.intro !== false, title: j.title || 'Sorteio', prize: j.prize || '', count: pool.length, names, winner, dur, spins: Math.round(dur / 55), seed: crypto.randomInt(1000), past: j.winners || [] }) }];
+    j.winners = [...(j.winners || []), winner];
+    repo.updateItem(item.id, { text: JSON.stringify(j), title: item.title });
+    io.emit('service-changed', { id: repo.itemServiceId(item.id), by: 'draw' });
+    io.emit('draw-winner', { itemId: item.id, winner, prize: j.prize || '' });
+    return true;
+  }
   function cleanWidget(w) {
     if (!w || typeof w !== 'object') return null;
     const str = (v, n = 120) => String(v ?? '').slice(0, n);
@@ -396,7 +426,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     }
     if (w.type === 'draw') {
       const names = Array.isArray(w.names) ? w.names.slice(0, 80).map((x) => str(x, 80)) : [];
-      return { type: 'draw', title: str(w.title), prize: str(w.prize), phase: ['ready', 'spin', 'done'].includes(w.phase) ? w.phase : 'ready', count: Math.max(0, Math.round(num(w.count))),
+      return { type: 'draw', intro: !!w.intro, logo: w.intro ? churchInfo().logo || '' : '', title: str(w.title), prize: str(w.prize), phase: ['ready', 'spin', 'done'].includes(w.phase) ? w.phase : 'ready', count: Math.max(0, Math.round(num(w.count))),
         names, winner: str(w.winner, 80), past: Array.isArray(w.past) ? w.past.slice(-8).map((x) => str(x, 60)) : [],
         startedAt: now + 150, dur: Math.max(1500, Math.min(20000, num(w.dur) || 6000)), spins: Math.max(10, Math.min(400, Math.round(num(w.spins) || 60))), seed: Math.max(0, Math.round(num(w.seed))) };
     }
@@ -588,6 +618,17 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
           live.deck = { id: d.id, auto: d.auto, loop: d.loop };
           startDeckTimer();
         }
+        else if (item.kind === 'draw') {
+          // Sorteio preparado no culto: aparece "Sorteio · prêmio · N participantes"; Próximo (ou ▶) sorteia
+          const w = drawReady(item);
+          live.kind = 'widget';
+          live.songId = null;
+          live.itemId = item.id;
+          live.title = item.title || 'Sorteio';
+          live.slides = [{ index: 0, kind: 'widget', widget: w, name: 'Sorteio', code: 'S', lines: [] }];
+          live.index = 0;
+          live.clear = false;
+        }
         else if (item.kind === 'bible') {
           const r = JSON.parse(item.text || '{}');
           if (!loadBible(r.book, r.chapter, r.verse)) return;
@@ -744,8 +785,14 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       case 'prep-prev':
         if (live.index > 0) live.index--;
         break;
+      case 'draw-run':
+        if (!runDraw()) return;
+        live.clear = false;
+        break;
       case 'next':
         if (snapNavigable()) { moveSnap(live.screenSnap.index + 1); break; }
+        // sorteio do culto esperando: Próximo = ▶ sortear
+        if (live.kind === 'widget' && live.slides[0]?.widget?.type === 'draw' && live.slides[0].widget.phase === 'ready' && runDraw()) break;
         if (live.index < live.slides.length - 1) { live.index++; recTiming(); }
         else return nextItem(1);
         live.clear = false;

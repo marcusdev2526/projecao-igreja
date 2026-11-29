@@ -595,6 +595,12 @@ async function selectItem(id, { fresh = false } = {}) {
     const r = JSON.parse(item.text || '{}');
     return showBibleChapter(r.book, r.chapter, r.verse, item);
   }
+  if (item.kind === 'draw') {
+    const j = (() => { try { return JSON.parse(item.text || '{}'); } catch { return {}; } })();
+    selected = { item, slides: [], draw: j, mode };
+    document.querySelectorAll('.item').forEach((el) => el.classList.toggle('sel', +el.dataset.id === id));
+    return renderSlides();
+  }
   if (item.kind === 'media' || item.kind === 'deck' || item.kind === 'seq') {
     selected = { item, slides: [], media: true, mode };
     document.querySelectorAll('.item').forEach((el) => el.classList.toggle('sel', +el.dataset.id === id));
@@ -621,6 +627,25 @@ function renderSlides() {
   }
   if (selected.bible) return renderBibleSlides();
   const it = selected.item;
+  if (selected.draw) {
+    // Sorteio do culto: 1) mostrar no telão  2) ▶ sortear (abertura com a logo, 3-2-1, roleta e ganhador)
+    const j = selected.draw;
+    const won = new Set((j.winners || []).map((x) => x.toLowerCase()));
+    const left = (j.names || []).filter((n) => j.remove === false || !won.has(n.toLowerCase())).length;
+    const onAir = live?.itemId === it.id;
+    $('editSelBtn').hidden = true;
+    $('selTitle').textContent = it.title || 'Sorteio';
+    $('slideGrid').innerHTML = `<div class="draw-card">
+      <div class="dc-info"><b>${esc(j.title || 'Sorteio')}</b>${j.prize ? `<span>${esc(j.prize)}</span>` : ''}<em>${left} concorrendo${(j.winners || []).length ? ` · já sorteados: ${(j.winners || []).map(esc).join(', ')}` : ''}</em></div>
+      <div class="dc-acts">
+        <button class="btn ${onAir ? '' : 'primary'}" data-draw="show">${onAir ? 'No telão ✓' : '1 · Mostrar no telão'}</button>
+        <button class="btn primary big" data-draw="run" ${left ? '' : 'disabled'}>▶ ${onAir ? '' : '2 · '}Sortear${(j.winners || []).length ? ' o próximo' : ''}</button>
+        <button class="btn" data-draw="edit">Editar nomes e prêmio</button>
+      </div>
+      <p class="muted small">Dica: com o sorteio no telão, a tecla → (Próximo) também sorteia.</p>
+    </div>`;
+    return;
+  }
   if (selected.media) {
     $('editSelBtn').hidden = true;
     $('selTitle').textContent = it.title || 'Mídia';
@@ -645,6 +670,14 @@ function markLiveSlide(scroll) {
   if (el && scroll !== false) el.scrollIntoView({ block: 'nearest' });
 }
 $('slideGrid').onclick = (e) => {
+  const d = e.target.closest('[data-draw]');
+  if (d && selected?.draw) {
+    const id = selected.item.id;
+    if (d.dataset.draw === 'show') cmd({ type: 'item', id });
+    if (d.dataset.draw === 'run') { if (live?.itemId !== id) cmd({ type: 'item', id }); setTimeout(() => cmd({ type: 'draw-run' }), live?.itemId === id ? 0 : 300); }
+    if (d.dataset.draw === 'edit') document.dispatchEvent(new CustomEvent('draw-edit', { detail: selected.item }));
+    return;
+  }
   const el = e.target.closest('.slide');
   if (!el || !selected) return;
   const index = +el.dataset.i;
@@ -1773,7 +1806,7 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
   apply();
 }
 initQr({ api, cmd, toast, getService: () => service, openService });
-initWidgets({ cmd, toast, esc, socket });
+initWidgets({ cmd, toast, esc, socket, api, getService: () => service, openService });
 initHelp();
 
 // Barra de cima sempre inteira: se não couber, vai escondendo os textos (ícones continuam, com dica ao passar o mouse)
@@ -1791,3 +1824,9 @@ document.getElementById('fzRelease').onclick = () => {
   if (document.getElementById('frozenStrip').classList.contains('reh')) cmd({ type: 'rehearsal', value: false });
   cmd({ type: 'freeze', value: false });
 };
+
+// ganhador do sorteio do culto: atualiza a lista e avisa
+socket.on('draw-winner', (w) => {
+  setTimeout(() => toast(`Ganhador${w.prize ? ' (' + w.prize + ')' : ''}: ${w.winner}`), 5200);
+  if (selected?.draw && selected.item.id === w.itemId) setTimeout(() => selectItem(w.itemId), 600);
+});

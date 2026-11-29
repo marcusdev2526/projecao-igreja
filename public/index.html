@@ -608,7 +608,7 @@
     <div class="dr-left">
       <label>Nomes dos participantes <span class="muted small" id="drCount">0 nomes</span>
         <textarea id="drNames" placeholder="Cole aqui (um por linha, ou separados por vírgula).&#10;Pode colar a conversa do WhatsApp/Telegram: o sistema pega só o nome de quem mandou."></textarea></label>
-      <div class="dr-opts"><label class="chk"><input type="checkbox" id="drUnique" checked> Tirar nomes repetidos</label><label class="chk"><input type="checkbox" id="drRemove" checked> Quem ganhar sai da lista</label></div>
+      <div class="dr-opts"><label class="chk"><input type="checkbox" id="drUnique" checked> Tirar nomes repetidos</label><label class="chk"><input type="checkbox" id="drRemove" checked> Quem ganhar sai da lista</label><label class="chk"><input type="checkbox" id="drIntro" checked> Abertura: logo da igreja + contagem 3, 2, 1</label></div>
     </div>
     <div class="dr-right">
       <label>Título <input class="search" id="drTitle" value="Sorteio"></label>
@@ -617,8 +617,9 @@
       <div class="dr-win" id="drWin"><span>Ganhador</span><b id="drWinName">—</b></div>
       <div class="dr-hist" id="drHist"></div>
       <div class="wgd-acts">
+        <button class="btn" id="drSvc" title="Deixa o sorteio pronto na lista do culto: na hora é só clicar em ▶ Sortear">Pôr no culto</button>
         <button class="btn" id="drShow">Mostrar no telão</button>
-        <button class="btn primary big" id="drGo">Sortear!</button>
+        <button class="btn primary big" id="drGo">Sortear agora!</button>
       </div>
     </div>
   </div>

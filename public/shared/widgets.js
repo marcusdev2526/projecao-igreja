@@ -2,6 +2,7 @@
 // Os tempos vêm no relógio do servidor; cada tela corrige a diferença (skew) ao receber o estado.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+export const INTRO_LOGO = 1700, INTRO = 4700; // abertura do sorteio: logo + 3, 2, 1
 export function fmtTime(ms) {
   const t = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
@@ -25,11 +26,16 @@ export function widgetHTML(w) {
   }
   if (w.type === 'draw') {
     const done = w.phase === 'done';
-    return `<div class="wg wg-draw ${w.phase}" data-wg='${esc(JSON.stringify({ ...w, names: undefined }))}' data-names='${esc(JSON.stringify(w.names || []))}'>
+    const intro = w.phase === 'spin' && w.intro;
+    return `<div class="wg wg-draw ${w.phase} ${intro ? 'has-intro p-logo' : ''}" data-wg='${esc(JSON.stringify({ ...w, names: undefined }))}' data-names='${esc(JSON.stringify(w.names || []))}'>
+      ${intro ? `<div class="wg-intro">${w.logo ? `<img class="wg-logo" src="${esc(w.logo)}" alt="">` : `<div class="wg-logo-t">${esc(w.title || 'Sorteio')}</div>`}<div class="wg-count"></div></div>` : ''}
+      <div class="wg-rays"></div>
+      <div class="wg-main">
       <div class="wg-title">${esc(w.title || 'Sorteio')}</div>
       ${w.prize ? `<div class="wg-prize">${esc(w.prize)}</div>` : ''}
       <div class="wg-reel"><div class="wg-name">${w.phase === 'ready' ? `${w.count} participantes` : done ? esc(w.winner) : '…'}</div></div>
       <div class="wg-sub">${w.phase === 'ready' ? 'Boa sorte!' : done ? 'Parabéns!' : ''}</div>
+      </div>
       ${w.past?.length ? `<div class="wg-past">Já sorteados: ${w.past.map(esc).join(' · ')}</div>` : ''}
       <div class="wg-confetti"></div>
     </div>`;
@@ -52,12 +58,26 @@ export function tickWidgets(root, now) {
   });
   root.querySelectorAll('.content-layer:not(.leave) .wg-draw.spin').forEach((el) => {
     let w, names; try { w = JSON.parse(el.dataset.wg); names = JSON.parse(el.dataset.names); } catch { return; }
-    const t = Math.min(1, (now - w.startedAt) / w.dur);
+    let t0 = now - w.startedAt;
+    // abertura: logo da igreja (1,7 s) e contagem 3, 2, 1 — depois a roleta
+    if (w.intro) {
+      const phase = t0 < INTRO_LOGO ? 'p-logo' : t0 < INTRO ? 'p-count' : 'p-reel';
+      if (!el.classList.contains(phase)) { el.classList.remove('p-logo', 'p-count', 'p-reel'); el.classList.add(phase); }
+      if (phase === 'p-count') {
+        const n = String(3 - Math.floor((t0 - INTRO_LOGO) / 1000));
+        const c = el.querySelector('.wg-count');
+        if (c && c.textContent !== n) { c.textContent = n; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
+      }
+      if (phase !== 'p-reel') return;
+      t0 -= INTRO;
+    }
+    const t = Math.min(1, t0 / w.dur);
     const nameEl = el.querySelector('.wg-name');
     if (t >= 1 || !names.length) {
       if (!el.classList.contains('landed')) {
         el.classList.add('landed');
         nameEl.textContent = w.winner;
+        sizeName(nameEl);
         el.querySelector('.wg-sub').textContent = 'Parabéns!';
         confetti(el.querySelector('.wg-confetti'));
       }
@@ -66,10 +86,16 @@ export function tickWidgets(root, now) {
     // gira rápido e vai freando (todas as telas mostram o mesmo nome no mesmo instante)
     const steps = Math.floor(w.spins * (1 - Math.pow(1 - t, 3)));
     const n = names[(w.seed + steps) % names.length];
-    if (nameEl.textContent !== n) { nameEl.textContent = n; nameEl.classList.remove('tick'); void nameEl.offsetWidth; nameEl.classList.add('tick'); }
+    if (nameEl.textContent !== n) { nameEl.textContent = n; sizeName(nameEl); nameEl.classList.remove('tick'); void nameEl.offsetWidth; nameEl.classList.add('tick'); }
   });
 }
 
+// nome comprido fica menor (cabe sem quebrar no meio da palavra)
+function sizeName(el) {
+  const n = el.textContent.length;
+  el.classList.toggle('long', n > 11 && n <= 20);
+  el.classList.toggle('xlong', n > 20);
+}
 function confetti(box) {
   if (!box || box.childElementCount) return;
   const colors = ['#ffd24a', '#ff6b6b', '#5cc8ff', '#7dff9a', '#ffffff', '#c08cff'];

@@ -1,7 +1,7 @@
 // Avisos › Cronômetro e Sorteio: janelas do operador que mandam o estado para o telão
-import { fmtTime, timerValue, parseNames } from '/shared/widgets.js';
+import { fmtTime, timerValue, parseNames, INTRO } from '/shared/widgets.js';
 
-export function initWidgets({ cmd, toast, esc, socket }) {
+export function initWidgets({ cmd, toast, esc, socket, api, getService, openService }) {
   const $ = (id) => document.getElementById(id);
   let live = null, skew = 0;
   const wNow = () => Date.now() + skew;
@@ -113,7 +113,8 @@ export function initWidgets({ cmd, toast, esc, socket }) {
     const names = sample(p.length > 1 ? p.filter((n) => n !== winner) : p);
     names.push(winner);
     const dur = +$('drDur').value || 7000;
-    cmd({ type: 'widget', widget: { ...base(), phase: 'spin', count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
+    const intro = $('drIntro').checked;
+    cmd({ type: 'widget', widget: { ...base(), phase: 'spin', intro, count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
     busy = true;
     $('drGo').disabled = true;
     $('drWinName').textContent = 'Sorteando…';
@@ -125,8 +126,45 @@ export function initWidgets({ cmd, toast, esc, socket }) {
       st.winners.push({ name: winner, prize: $('drPrize').value.trim() });
       save();
       paintDraw();
-    }, dur + 300);
+    }, dur + (intro ? INTRO : 0) + 300);
   };
+  // Sorteio no culto: fica pronto na lista; no Início, ▶ Sortear faz a abertura, a roleta e mostra o ganhador
+  let editId = null;
+  const itemData = () => ({ title: $('drTitle').value.trim() || 'Sorteio', prize: $('drPrize').value.trim(), names: parseNames($('drNames').value, { unique: $('drUnique').checked }),
+    dur: +$('drDur').value || 7000, remove: $('drRemove').checked, intro: $('drIntro').checked });
+  $('drSvc').onclick = async () => {
+    const svc = getService();
+    if (!svc) return toast('Abra um culto primeiro');
+    const d = itemData();
+    if (!d.names.length) return toast('Cole os nomes dos participantes');
+    const title = d.prize ? `Sorteio · ${d.prize}` : d.title;
+    if (editId) {
+      const old = svc.items.find((i) => i.id === editId);
+      let winners = [];
+      try { winners = JSON.parse(old?.text || '{}').winners || []; } catch {}
+      await api('/api/items/' + editId, { method: 'PUT', body: { title, text: JSON.stringify({ ...d, winners }) } });
+    } else await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'draw', title, text: JSON.stringify({ ...d, winners: [] }) } });
+    await openService(svc.id);
+    toast(editId ? 'Sorteio atualizado no culto' : `Sorteio pronto no culto “${svc.title}”. Na hora, clique nele e em ▶ Sortear`);
+    editId = null;
+    $('drawDlg').close();
+  };
+  document.addEventListener('draw-edit', (e) => {
+    const it = e.detail;
+    let j = {};
+    try { j = JSON.parse(it.text || '{}'); } catch {}
+    editId = it.id;
+    $('drNames').value = (j.names || []).join('\n');
+    $('drTitle').value = j.title || 'Sorteio';
+    $('drPrize').value = j.prize || '';
+    $('drDur').value = String(j.dur || 7000);
+    $('drRemove').checked = j.remove !== false;
+    $('drIntro').checked = j.intro !== false;
+    $('drSvc').textContent = 'Salvar no culto';
+    paintDraw();
+    $('drawDlg').showModal();
+  });
+  $('drawDlg').addEventListener('close', () => { editId = null; $('drSvc').textContent = 'Pôr no culto'; });
   $('avDrawBtn').onclick = () => { paintDraw(); $('drawDlg').showModal(); setTimeout(() => (!$('drNames').value ? $('drNames') : $('drGo')).focus(), 50); };
   $('drClose').onclick = () => $('drawDlg').close();
 }
