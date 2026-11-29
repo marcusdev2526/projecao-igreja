@@ -137,6 +137,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     showBase: false,
     frozen: false, // telão congelado: o público vê screenSnap enquanto o operador prepara o próximo
     screenSnap: null,
+    screenPlayer: null, // vídeo que continua tocando no telão congelado
     waiting: repo.getSetting('start_screen', 'logo') === 'espera', // tela de espera (logo, contagem regressiva, avisos)
     timing: { serviceStart: null, blockId: null, blockStart: null },
     loggedSongs: new Set(),
@@ -159,7 +160,9 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   }
   function setPlayer(p) {
     if (p?.url) p = { ...p, ...cutOf(p.url) };
-    live.player = p ? { volume: live.player?.volume ?? 1, ...p, seq: (live.player?.seq || 0) + 1 } : live.player && { ...live.player, status: 'stopped', seq: live.player.seq + 1 };
+    // seq nunca repete (o vídeo que continua no telão congelado tem a sua própria contagem)
+    const seq = Math.max(live.player?.seq || 0, live.screenPlayer?.seq || 0) + 1;
+    live.player = p ? { volume: live.player?.volume ?? 1, ...p, seq } : live.player && { ...live.player, status: 'stopped', seq: live.player.seq + 1 };
   }
   function stopDeckTimer() { clearInterval(deckTimer); deckTimer = null; }
   function startDeckTimer() {
@@ -356,17 +359,32 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       base: live.base,
       showBase: live.showBase,
       church: churchInfo(),
-      player: live.player,
+      player: live.screenPlayer || live.player,
       transition: live.transition,
       trSpeed: live.trSpeed,
     };
   }
+  // Congelar com vídeo no telão: o vídeo segue tocando lá; o painel fica livre para preparar o próximo item
+  function holdScreenVideo() {
+    const p = live.player;
+    if (p?.type === 'video' && p.status !== 'stopped' && p.url) { live.screenPlayer = p; live.player = null; }
+  }
+  // Soltar: se continua no mesmo vídeo, ele segue de onde está; se preparou outra coisa, o telão passa para ela
+  function releaseScreenVideo() {
+    const sp = live.screenPlayer;
+    live.screenPlayer = null;
+    if (!sp || sp.status === 'stopped') return;
+    const same = sp.itemId === live.itemId && (live.kind !== 'seq' || sp.seqIndex === live.index);
+    // mesmo objeto e mesma contagem: o telão nem percebe a troca e o vídeo não engasga
+    if (same && (!live.player || (live.player.url === sp.url && live.player.status !== 'playing'))) live.player = sp;
+  }
   function frozenScreen() {
     const snap = live.screenSnap;
     if (!snap) return null;
-    // vídeo que estava no telão fica parado no quadro; playback de áudio (louvor) continua sendo controlado normalmente
+    // vídeo que estava no telão CONTINUA tocando (live.screenPlayer); playback de áudio (louvor) segue o controle normal
     let player = snap.player;
-    if (player?.type === 'video') player = { ...player, status: 'paused', seq: player.seq + 0.5 };
+    if (live.screenPlayer) player = live.screenPlayer;
+    else if (player?.type === 'video') player = { ...player, status: 'paused', seq: player.seq + 0.5 };
     else if (live.player?.type === 'audio') player = live.player;
     const { slides: all, ...rest } = snap;
     return {
@@ -431,7 +449,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       bibleSecond: live.bibleSecond,
       bible: live.bible,
       biblePer: live.biblePer,
-      player: live.player,
+      player: live.screenPlayer || live.player, // congelado com vídeo: os controles mexem no vídeo que está no telão
+      screenVideo: !!live.screenPlayer,
       deck: live.deck,
       aspect: live.aspect,
     };
@@ -593,7 +612,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         break;
       }
       case 'player': {
-        const p = live.player;
+        const p = live.screenPlayer || live.player;
         if (!p) return;
         const a = c.action;
         if (a === 'toggle') p.status = p.status === 'playing' ? 'paused' : 'playing';
@@ -699,19 +718,20 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         // Ensaio: o telão fica parado no que está; a equipe passa o culto só na prévia e no retorno
         const on = typeof c.value === 'boolean' ? c.value : !live.rehearsal;
         live.rehearsal = on;
-        if (on && !live.frozen) { live.screenSnap = screenView(); live.frozen = true; }
+        if (on && !live.frozen) { live.screenSnap = screenView(); live.frozen = true; holdScreenVideo(); }
         break;
       }
       case 'freeze': {
         const wasFrozen = live.frozen;
         const on = typeof c.value === 'boolean' ? c.value : !live.frozen;
-        if (on && !live.frozen) live.screenSnap = screenView();
+        if (on && !live.frozen) { live.screenSnap = screenView(); holdScreenVideo(); }
         if (!on && live.screenSnap && !live.rehearsal && live.screenSnap.itemId === live.itemId && live.screenSnap.slides === live.slides && c.keep !== false && live.index === live.screenSnap.prepIndexAtFreeze) live.index = live.screenSnap.index;
         live.frozen = on;
         if (on && live.screenSnap) live.screenSnap.prepIndexAtFreeze = live.index;
         if (!on) {
           const wasRehearsal = live.rehearsal;
           live.screenSnap = null; live.rehearsal = false;
+          releaseScreenVideo();
           // Soltou no telão um vídeo ou playback preparado: já começa tocando, com som
           const p = live.player;
           if (wasFrozen && !wasRehearsal && c.autoplay !== false && p && p.itemId === live.itemId && p.status !== 'playing' && p.url) {
@@ -739,6 +759,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
             leaveItem(null);
             Object.assign(live, { kind: null, itemId: null, songId: null, bible: null, title: '', slides: [], index: 0, clear: false, black: false, waiting: false, logo: true, resume: null });
             if (live.frozen) { live.frozen = false; live.screenSnap = null; }
+            live.screenPlayer = null;
             setPlayer(null);
           }
         }
@@ -904,6 +925,18 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       broadcast();
     }));
     socket.on('player-ended', guard(({ seq } = {}) => {
+      // acabou o vídeo que estava tocando no telão congelado: o telão vai para o cartaz (ou a logo)
+      const sp = live.screenPlayer;
+      if (sp && sp.seq === seq && live.frozen && live.screenSnap) {
+        if (sp.after === 'loop') { sp.seek = 0; sp.seq++; return broadcast(); }
+        sp.status = 'stopped'; sp.seq++;
+        live.screenPlayer = null;
+        const sn = live.screenSnap;
+        sn.player = null;
+        if (live.base) { sn.showBase = true; sn.base = live.base; sn.logo = false; } else sn.logo = true;
+        sn.waiting = false;
+        return broadcast();
+      }
       const p = live.player;
       if (!p || p.seq !== seq || p.status !== 'playing') return;
       if (p.after === 'loop') { p.seek = 0; p.seq++; return broadcast(); }
@@ -1855,7 +1888,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       console.log(`  Telão:               http://localhost:${port}/screen.html`);
       console.log(`  Retorno (palco):     http://localhost:${port}/stage.html`);
       console.log(`  Celular:             http://<ip-deste-computador>:${port}/remote.html\n`);
-      resolve({ server, port, io, db });
+      resolve({ server, port, io, db, handleCmd, live, publicState });
     });
   });
 }

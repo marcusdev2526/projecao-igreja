@@ -513,12 +513,13 @@ export function initMedia(ctx) {
     const p = s.player;
     // só mostra o player se o vídeo/áudio é do que está no ar (ou se está tocando)
     const onAir = p && ((p.itemId && p.itemId === s.itemId && (s.kind !== 'seq' || s.slide?.url === p.url)) || (s.kind === 'media' && s.slide?.url === p.url));
-    const show = !!p && (p.status === 'playing' || onAir);
+    const show = !!p && (p.status === 'playing' || onAir || s.screenVideo);
     $('playerBar').hidden = !show;
     if (!show) return;
     $('playerBar').classList.toggle('playing', p.status === 'playing');
     $('playerBar').classList.toggle('is-audio', p.type === 'audio');
-    $('plName').textContent = (p.type === 'audio' && p.name === 'Playback' ? 'Playback · ' + s.title : p.name) || '';
+    $('plName').textContent = (s.screenVideo ? 'No telão · ' : '') + ((p.type === 'audio' && p.name === 'Playback' ? 'Playback · ' + s.title : p.name) || '');
+    $('playerBar').classList.toggle('on-screen', !!s.screenVideo);
     if (document.activeElement !== $('plVol')) $('plVol').value = p.volume ?? 1;
     $('playerBar').classList.toggle('muted', (p.volume ?? 1) === 0);
     $('plAfter').value = p.after || 'tema';

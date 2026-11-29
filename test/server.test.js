@@ -107,3 +107,33 @@ test('blocos prontos e tirar vários itens de uma vez', async () => {
   const after = (await j(await fetch(base + '/api/services/' + id))).items;
   assert.deepEqual(after.map((i) => i.kind), ['block', 'text', 'text']);
 });
+
+test('congelar com vídeo: o vídeo continua tocando no telão enquanto prepara o próximo', async () => {
+  const { handleCmd, live, publicState } = srv;
+  Object.assign(live, { kind: 'media', itemId: 9001, slides: [{ index: 0, kind: 'media', mtype: 'video', url: '/media/v.mp4', code: 'M', lines: [] }], index: 0, title: 'Vídeo', frozen: false, screenSnap: null });
+  live.player = { url: '/media/v.mp4', type: 'video', status: 'playing', seq: 5, itemId: 9001, after: 'tema' };
+  handleCmd({ type: 'freeze', value: true });
+  let st = publicState();
+  assert.equal(st.screen.player.status, 'playing');
+  assert.equal(st.screen.player.seq, 5);
+  assert.equal(st.screenVideo, true);
+  // prepara outra coisa: o vídeo do telão não para
+  handleCmd({ type: 'player', action: 'pause' });
+  assert.equal(publicState().screen.player.status, 'paused');
+  handleCmd({ type: 'player', action: 'play' });
+  Object.assign(live, { kind: 'song', itemId: 9002, slides: [{ index: 0, kind: 'text', lines: [{ pt: 'a', en: '' }] }] });
+  st = publicState();
+  assert.equal(st.screen.player.status, 'playing');
+  // solta: o telão passa para o preparado
+  handleCmd({ type: 'freeze', value: false });
+  assert.equal(live.screenPlayer, null);
+  assert.equal(publicState().screen, null);
+  // mesmo vídeo: ao soltar, continua (mesma contagem, sem reiniciar)
+  Object.assign(live, { kind: 'media', itemId: 9001, slides: [{ index: 0, kind: 'media', mtype: 'video', url: '/media/v.mp4', code: 'M', lines: [] }] });
+  live.player = { url: '/media/v.mp4', type: 'video', status: 'playing', seq: 20, itemId: 9001, after: 'tema' };
+  handleCmd({ type: 'freeze', value: true });
+  handleCmd({ type: 'freeze', value: false });
+  assert.equal(live.player.seq, 20);
+  assert.equal(live.player.status, 'playing');
+  live.player = null;
+});

@@ -50,7 +50,7 @@ const TOURS = [
     { sel: '#modes', t: 'Idioma', d: 'PT, PT+EN (português com inglês embaixo), EN ou EN+PT.' },
   ] },
   { id: 'congelar', icon: '❄️', title: 'Congelar o telão', desc: 'Preparar o próximo sem o público ver', do: view('inicio'), steps: [
-    { sel: '#freezeBtn', click: true, after: () => { if (!document.body.classList.contains('is-frozen')) document.getElementById('freezeBtn')?.click(); }, t: 'Congelar (tecla C)', d: 'O telão fica parado no que está agora. Você pode mexer à vontade sem o público ver.' },
+    { sel: '#freezeBtn', click: true, after: () => { if (!document.body.classList.contains('is-frozen')) document.getElementById('freezeBtn')?.click(); }, t: 'Congelar (tecla C)', d: 'O telão fica parado no que está agora (um vídeo que estiver passando continua tocando). Você pode mexer à vontade sem o público ver.' },
     { sel: '#prepPreview', t: 'Preparado', d: 'À esquerda, o que você está preparando.' },
     { sel: '#livePreview', t: 'No telão', d: 'À direita, o que o público vê. Com letra no telão, as setas continuam passando a letra AQUI.' },
     { sel: '#liveNav', t: 'Controle do telão', d: 'Botões ◀ ▶ e um atalho para cada trecho da letra que está no ar.' },
