@@ -58,3 +58,30 @@ test('atualização: não oferece versão que falhou nos testes do GitHub', asyn
   assert.equal(c.tests, 'ok');
   assert.equal(c.available, true);
 });
+
+test('atualização: programa em pasta só-leitura (Program Files) grava a versão nova em outra pasta', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-'));
+  const dataDir = path.join(root, 'data');
+  const outDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'out-')), 'codigo-novo');
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { a: '1' } }));
+  const sha = 'abc123def456abc123def456abc123def456abcd';
+  const zip = new AdmZip();
+  zip.addFile(`m-p-${sha}/package.json`, Buffer.from(JSON.stringify({ dependencies: { a: '1' } })));
+  zip.addFile(`m-p-${sha}/server/index.js`, Buffer.from('//novo'));
+  zip.addFile(`m-p-${sha}/.github/workflows/x.yml`, Buffer.from('x'));
+  const zbuf = zip.toBuffer();
+  fs.chmodSync(root, 0o555); // pasta do programa sem permissão de escrita
+  try {
+    const up = makeUpdater({ root, dataDir, outDir, getRepo: () => 'm/p', getToken: () => '', fetchImpl: async (url) => {
+      if (url.endsWith('/commits/main.atom')) return { ok: true, status: 200, text: async () => `<feed><entry><id>Commit/${sha}</id><title>v</title><updated>2026</updated></entry></feed>` };
+      if (url.includes('/zip/' + sha)) return { ok: true, status: 200, arrayBuffer: async () => zbuf };
+      return { ok: false, status: 404 };
+    } });
+    process.env.PROJECAO_APP = '1';
+    await up.apply();
+  } finally { delete process.env.PROJECAO_APP; fs.chmodSync(root, 0o755); }
+  assert.equal(fs.readFileSync(path.join(outDir, 'server/index.js'), 'utf8'), '//novo');
+  assert.ok(fs.existsSync(path.join(outDir, '.pronto')));
+  assert.ok(!fs.existsSync(path.join(outDir, '.github')));
+  assert.ok(!fs.existsSync(path.join(root, 'server')));
+});

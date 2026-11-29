@@ -1611,7 +1611,7 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
   .slides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1280px) {
-  .cols { grid-template-columns: 220px minmax(0, 1fr) 290px; }
+  .cols { grid-template-columns: 232px minmax(0, 1fr) 300px; }
   .top { gap: 6px; padding-left: 10px; padding-right: 10px; }
   .top .seg button { padding-left: 9px; padding-right: 9px; }
 }
@@ -1868,3 +1868,57 @@ body.left-min #service .panel-f > * { display: none !important; }
 
 /* biblioteca recolhida: só a coluna de ícones */
 body.right-min #library > :not(.rail) { display: none !important; }
+
+/* ================= Barra de cima: cabe em qualquer tela (o painel vai escondendo textos conforme falta espaço) ================= */
+.top { overflow: hidden; flex-wrap: nowrap; min-width: 0; }
+.top > * { flex-shrink: 0; }
+.top > .spacer { flex: 1 1 0; min-width: 4px; }
+.top[data-fit] .ic span { display: inline; }
+.top[data-fit] #focusBtn span { display: inline; }
+.top[data-fit="1"] kbd, .top[data-fit="2"] kbd, .top[data-fit="3"] kbd, .top[data-fit="4"] kbd, .top[data-fit="5"] kbd,
+.top[data-fit="2"] #rehBtn span, .top[data-fit="3"] #rehBtn span, .top[data-fit="4"] #rehBtn span, .top[data-fit="5"] #rehBtn span,
+.top[data-fit="2"] #focusBtn span, .top[data-fit="3"] #focusBtn span, .top[data-fit="4"] #focusBtn span, .top[data-fit="5"] #focusBtn span,
+.top[data-fit="2"] .ic span, .top[data-fit="3"] .ic span, .top[data-fit="4"] .ic span, .top[data-fit="5"] .ic span,
+.top[data-fit="3"] .vs-long, .top[data-fit="4"] .vs-long, .top[data-fit="5"] .vs-long,
+.top[data-fit="3"] #themeBtn > span, .top[data-fit="4"] #themeBtn > span, .top[data-fit="5"] #themeBtn > span,
+.top[data-fit="3"] #palBtn span, .top[data-fit="4"] #palBtn span, .top[data-fit="5"] #palBtn span,
+.top[data-fit="4"] .view-seg svg, .top[data-fit="5"] .view-seg svg,
+.top[data-fit="5"] .brand { display: none !important; }
+.top[data-fit="2"] #focusBtn, .top[data-fit="3"] #focusBtn, .top[data-fit="4"] #focusBtn, .top[data-fit="5"] #focusBtn,
+.top[data-fit="2"] #rehBtn, .top[data-fit="3"] #rehBtn, .top[data-fit="4"] #rehBtn, .top[data-fit="5"] #rehBtn { padding: 0 9px; }
+.top[data-fit="4"], .top[data-fit="5"] { gap: 5px; padding-left: 10px; padding-right: 10px; }
+.top[data-fit="4"] .seg button, .top[data-fit="5"] .seg button { padding: 0 8px; font-size: 12.5px; }
+.top[data-fit="4"] > .btn.ghost, .top[data-fit="5"] > .btn.ghost { padding: 0 8px; }
+.top[data-fit="5"] .tm-go span { display: none; }
+.top[data-fit="5"] .tm-go { padding: 0 8px; }
+
+/* botão de ajuda e de atualizar: mesma altura e estilo dos outros botões, sem o anel azul */
+.top .hp-btn { width: var(--ds-h, 34px); height: var(--ds-h, 34px); border-radius: var(--ds-r, 8px); background: transparent; border: 1px solid transparent; color: var(--muted); box-shadow: none; outline: none; flex-shrink: 0; }
+.top .hp-btn:hover { background: var(--ds-hover); color: var(--text); border-color: transparent; }
+.top .hp-btn::after { display: none; }
+.top #updBadge { height: var(--ds-h, 34px); padding: 0 14px; border-radius: var(--ds-r, 8px); box-shadow: none; outline: none; border: 0; }
+.top button:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.top #settingsBtn { margin-right: 2px; }
+.top[data-fit="6"] { gap: 4px; padding-left: 8px; padding-right: 8px; }
+.top[data-fit="6"] kbd, .top[data-fit="6"] #rehBtn span, .top[data-fit="6"] #focusBtn span, .top[data-fit="6"] .ic span, .top[data-fit="6"] .vs-long,
+.top[data-fit="6"] #themeBtn > span, .top[data-fit="6"] #palBtn span, .top[data-fit="6"] .view-seg svg, .top[data-fit="6"] .brand, .top[data-fit="6"] .tm-go span { display: none !important; }
+.top[data-fit="6"] .seg button, .top[data-fit="6"] > .btn.ghost, .top[data-fit="6"] #rehBtn, .top[data-fit="6"] #focusBtn, .top[data-fit="6"] .tm-go { padding: 0 7px; font-size: 12px; }
+.top[data-fit="6"] .conn-chip { font-size: 0; }
+.top[data-fit="6"] .conn-chip::after { content: 'Telão'; font-size: 12px; }
+
+/* ================= Abas da biblioteca: sempre inteiras (6 numa linha quando cabe, senão 3 + 3) ================= */
+#library { position: relative; container-type: inline-size; container-name: lib; }
+#library > .side-tg.right { position: absolute; top: 10px; right: 10px; z-index: 2; margin: 0; }
+#library .src-tabs { display: grid; grid-template-columns: repeat(6, auto); justify-content: start; gap: 2px; padding: 10px 48px 10px 12px; overflow: visible; }
+#library .src-tabs button { flex: none; min-width: 0; padding: 0 9px; height: 30px; font-size: 13px; text-align: center; }
+@container lib (max-width: 470px) {
+  #library .src-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; }
+  #library .src-tabs button { padding: 0 4px; font-size: 12.5px; height: 28px; }
+}
+
+/* itens do culto: o "×" só ocupa espaço ao passar o mouse; o selo EN nunca é cortado */
+#itemList .item { position: relative; }
+#itemList .item .x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 6px; background: var(--ds-raised, #151b24); }
+#itemList .item .info { min-width: 0; flex: 1; }
+#itemList .item .a { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+#itemList .item .a .badge { flex: none; }

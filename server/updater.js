@@ -11,7 +11,10 @@ import AdmZip from 'adm-zip';
 export const RESTART_CODE = 42;
 const SKIP = /^(data|node_modules|\.git)(\/|$)|^version\.json$/;
 
-export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...a) => fetch(...a) }) {
+// outDir: no aplicativo instalado a pasta do programa pode ser só-leitura (C:\\Program Files).
+//   Aí a versão nova vai inteira para outDir (ex.: %LOCALAPPDATA%\\ProjecaoIgreja\\codigo-novo)
+//   e o aplicativo passa a usá-la na próxima abertura.
+export function makeUpdater({ root, dataDir, getRepo, getToken, outDir = null, fetchImpl = (...a) => fetch(...a) }) {
   // a versão acompanha o código: fica na pasta do sistema (o instalador .exe já vem com ela)
   const versionFile = path.join(dataDir, 'version.json');
   const codeVersionFile = path.join(root, 'version.json');
@@ -123,27 +126,32 @@ export function makeUpdater({ root, dataDir, getRepo, getToken, fetchImpl = (...
       }
     }
     let files = 0;
+    const target = outDir || root;
+    if (outDir) { fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true }); }
     for (const e of zip.getEntries()) {
       if (e.isDirectory) continue;
       // tira a primeira pasta do zip ("usuario-repo-abc123/")
       const rel = e.entryName.split('/').slice(1).join('/');
       if (!rel || SKIP.test(rel) || rel.includes('..') || path.isAbsolute(rel)) continue;
-      const dest = path.join(root, rel);
-      if (!dest.startsWith(root + path.sep)) continue;
+      if (outDir && /^\.github\//.test(rel)) continue;
+      const dest = path.join(target, rel);
+      if (!dest.startsWith(target + path.sep)) continue;
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.writeFileSync(dest, e.getData());
       files++;
     }
     if (!files) throw new Error('O pacote baixado veio vazio');
-    const pkgAfter = readJson(path.join(root, 'package.json'));
+    const pkgAfter = readJson(path.join(target, 'package.json'));
     const depsChanged = JSON.stringify(pkgBefore?.dependencies || {}) !== JSON.stringify(pkgAfter?.dependencies || {});
-    if (depsChanged) {
+    if (depsChanged && !outDir) {
       execSync('npm install --omit=dev --no-audit --no-fund', { cwd: root, stdio: 'inherit', shell: true });
     }
     fs.mkdirSync(dataDir, { recursive: true });
     const v = JSON.stringify({ sha: latest.sha, date: latest.date, message: latest.message, updatedAt: new Date().toISOString() }, null, 2);
     fs.writeFileSync(versionFile, v);
-    try { fs.writeFileSync(codeVersionFile, v); } catch {}
+    try { fs.writeFileSync(path.join(target, 'version.json'), v); } catch {}
+    // marca a pasta nova como completa: só então o aplicativo troca para ela
+    if (outDir) fs.writeFileSync(path.join(outDir, '.pronto'), v);
     return { files, depsChanged, latest };
   }
 

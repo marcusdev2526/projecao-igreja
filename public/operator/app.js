@@ -1666,7 +1666,7 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
     document.body.classList.toggle('right-min', !!st.right);
     $('rightRail').hidden = !st.right;
     // o botão fica no fim das abas (aberta) ou no topo da coluna de ícones (recolhida)
-    if (st.right) $('rightRail').prepend($('rightTg')); else $('srcTabs').append($('rightTg'));
+    if (st.right) $('rightRail').prepend($('rightTg')); else $('library').prepend($('rightTg'));
     $('leftTg').title = st.left ? 'Abrir a Projeção' : 'Recolher a Projeção (fica só a lista de ícones)';
     $('rightTg').title = st.right ? 'Abrir a biblioteca' : 'Recolher a biblioteca (Louvores, Bíblia, Mídia…)';
     $('rightRail').querySelectorAll('[data-rail]').forEach((b) => b.classList.toggle('on', $('srcTabs').querySelector(`[data-src="${b.dataset.rail}"]`)?.classList.contains('on')));
@@ -1699,3 +1699,13 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
 }
 initQr({ api, cmd, toast, getService: () => service, openService });
 initHelp();
+
+// Barra de cima sempre inteira: se não couber, vai escondendo os textos (ícones continuam, com dica ao passar o mouse)
+{ const top = document.querySelector('.top'); let busy = false;
+  const fit = () => { busy = true;
+    for (let l = 0; l <= 6; l++) { top.dataset.fit = l; if (top.scrollWidth <= top.clientWidth + 1) break; }
+    requestAnimationFrame(() => { busy = false; }); };
+  let raf = 0; const later = () => { if (busy) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); };
+  new ResizeObserver(later).observe(top);
+  new MutationObserver((ms) => { if (ms.some((m) => m.target !== top)) later(); }).observe(top, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  document.fonts?.ready.then(later); fit(); }

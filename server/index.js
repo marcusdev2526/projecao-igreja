@@ -1764,6 +1764,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   const updater = makeUpdater({
     root: ROOT,
     dataDir,
+    outDir: process.env.PROJECAO_CODE_OUT || null,
     getRepo: () => repo.getSetting('update_repo', DEFAULT_REPO),
     getToken: () => repo.getSetting('update_token', ''),
   });

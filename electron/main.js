@@ -18,6 +18,42 @@ const HOME = process.platform === 'win32' && process.env.LOCALAPPDATA ? path.joi
 const DATA = path.join(HOME, 'dados');
 const ICON = path.join(ROOT, 'electron', 'icon.png');
 
+// ---------------------------------------------------------------- código atualizado pelo botão "Atualizar"
+// A pasta do programa pode ser só-leitura (instalado "para todos os usuários" em C:\\Program Files).
+// Por isso as atualizações ficam em %LOCALAPPDATA%\\ProjecaoIgreja\\codigo e o servidor roda de lá.
+// Se instalarem um Setup.exe mais novo, a cópia antiga é descartada e volta a valer a do programa.
+const CODE_DIR = path.join(HOME, 'codigo');
+const CODE_NEW = path.join(HOME, 'codigo-novo');
+const bundledVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '?'; } })();
+function rmDir(d) {
+  try { fs.unlinkSync(path.join(d, 'node_modules')); } catch {} // é um atalho (junção): apaga só o atalho
+  try { fs.rmSync(d, { recursive: true, force: true }); } catch {}
+}
+function codeRoot() {
+  try {
+    // 1) uma atualização baixada e completa entra no lugar da anterior
+    if (fs.existsSync(path.join(CODE_NEW, '.pronto'))) {
+      rmDir(CODE_DIR);
+      fs.renameSync(CODE_NEW, CODE_DIR);
+      fs.writeFileSync(path.join(CODE_DIR, '.base'), bundledVersion);
+    } else if (fs.existsSync(CODE_NEW)) rmDir(CODE_NEW); // download interrompido
+    if (!fs.existsSync(path.join(CODE_DIR, 'server', 'index.js'))) return ROOT;
+    // 2) instalaram um Setup.exe diferente depois: vale o do programa
+    let base = '';
+    try { base = fs.readFileSync(path.join(CODE_DIR, '.base'), 'utf8').trim(); } catch {}
+    if (base !== bundledVersion) { rmDir(CODE_DIR); return ROOT; }
+    // 3) as bibliotecas continuam as do programa
+    const nm = path.join(CODE_DIR, 'node_modules');
+    if (!fs.existsSync(path.join(nm, 'express'))) {
+      try { fs.unlinkSync(nm); } catch {}
+      fs.symlinkSync(path.join(ROOT, 'node_modules'), nm, 'junction');
+    }
+    return CODE_DIR;
+  } catch {
+    return ROOT;
+  }
+}
+
 app.setAppUserModelId('br.org.adpcmacae.projecao');
 // vídeo e playback tocam com som assim que vão para o telão
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -71,11 +107,12 @@ function startServer() {
   restoreNext = false;
   fs.mkdirSync(DATA, { recursive: true });
   const log = fs.openSync(path.join(DATA, 'sistema.log'), 'a');
-  server = spawn(process.execPath, ['--no-warnings', path.join(ROOT, 'server', 'index.js')], {
-    cwd: ROOT,
+  const CODE = app.isPackaged ? codeRoot() : ROOT;
+  server = spawn(process.execPath, ['--no-warnings', path.join(CODE, 'server', 'index.js')], {
+    cwd: CODE,
     windowsHide: true,
     stdio: ['ignore', log, log],
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(PORT), DATA_DIR: DATA, PROJECAO_LAUNCHER: '1', PROJECAO_APP: '1', PROJECAO_RESTORE: restore ? '1' : '' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(PORT), DATA_DIR: DATA, PROJECAO_LAUNCHER: '1', PROJECAO_APP: '1', PROJECAO_CODE_OUT: app.isPackaged ? CODE_NEW : '', PROJECAO_RESTORE: restore ? '1' : '' },
   });
   server.on('exit', async (code) => {
     server = null;
