@@ -896,6 +896,29 @@ $('lightBtn').onclick = (e) => {
 applyPrefs();
 $('themeBtn').onclick = async () => { await loadThemes(); renderThemeGallery(); $('themes').showModal(); };
 $('newThemeBtn').onclick = () => openThemeEditor(newCustomTheme());
+// Temas em lote (.zip com as imagens e vídeos de fundo)
+$('thExport').onclick = () => {
+  if (!customThemes.length) return toast('Você ainda não tem temas próprios para exportar (use + Criar tema)');
+  const a = document.createElement('a');
+  a.href = '/api/themes/export';
+  a.download = '';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`Exportando ${customThemes.length} ${customThemes.length === 1 ? 'tema' : 'temas'} (.zip)`);
+};
+$('thImport').onclick = () => $('thImportFile').click();
+$('thImportFile').onchange = async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const fd = new FormData();
+  files.forEach((f) => fd.append('files', f));
+  toast('Importando temas…');
+  try {
+    const j = await api('/api/themes/import', { method: 'POST', body: fd });
+    await loadThemes();
+    toast(`${j.count} ${j.count === 1 ? 'tema importado' : 'temas importados'}: ${j.names.slice(0, 4).join(', ')}${j.names.length > 4 ? '…' : ''}`);
+  } catch (err) { toast(err.message); }
+};
 $('thClose').onclick = () => $('themes').close();
 
 // Atalhos de teclado (fora de campos de texto)
@@ -1453,6 +1476,7 @@ async function openThemeEditor(theme) {
   teDraft.text = { ...base.text, ...teDraft.text };
   teDraft.logo = { ...base.logo, ...teDraft.logo };
   teDraft.transition ||= base.transition;
+  teDraft.clearLogo ??= false;
   await loadMedia();
   fillSelect($('teAnim'), THEMES.filter((t) => t.id !== 'simples').map((t) => [t.id, t.name]));
   fillSelect($('teKw'), FONTS.kw.map((f) => [f, f]));

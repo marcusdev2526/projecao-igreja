@@ -403,7 +403,7 @@
 
 <!-- Temas -->
 <dialog id="themes" class="modal big">
-  <div class="modal-h"><h2>Escolha o tema do telão</h2><div class="acts"><button class="btn sm" id="mediaBtn">Mídia (fundos e logos)</button><button class="btn sm primary" id="newThemeBtn">+ Criar tema</button><button class="btn sm" id="thClose">Fechar</button></div></div>
+  <div class="modal-h"><h2>Escolha o tema do telão</h2><div class="acts"><button class="btn sm" id="mediaBtn">Mídia (fundos e logos)</button><button class="btn sm" id="thImport" title="Importar vários temas de um arquivo .zip (com as imagens e vídeos)">Importar temas</button><button class="btn sm" id="thExport" title="Salvar todos os seus temas num .zip para levar a outro computador">Exportar temas</button><input type="file" id="thImportFile" accept=".zip,.json" multiple hidden><button class="btn sm primary" id="newThemeBtn">+ Criar tema</button><button class="btn sm" id="thClose">Fechar</button></div></div>
   <div class="theme-grid" id="themeGrid"></div>
 </dialog>
 
@@ -436,6 +436,7 @@
         <div class="row"><label class="chk"><input type="checkbox" data-k="text.upper"> Palavra-chave em MAIÚSCULAS</label><label class="chk"><input type="checkbox" data-k="text.glow"> Brilho e sombra</label></div>
       </fieldset>
       <fieldset><legend>Logo e transição</legend>
+        <div class="row"><label class="chk"><input type="checkbox" data-k="clearLogo"> “Sem letra” mostra a logo da igreja (igual à tela de entrada)</label></div>
         <div class="row"><label class="grow">Logo <select class="sel" data-k="logo.media" id="teLogo"></select></label><label>Posição <select class="sel" data-k="logo.pos"><option value="br">Baixo direita</option><option value="bl">Baixo esquerda</option><option value="tr">Cima direita</option><option value="tl">Cima esquerda</option></select></label></div>
         <div class="row"><label class="grow">Tamanho do logo <input type="range" min="4" max="20" data-k="logo.size"></label><label>Transição <select class="sel" data-k="transition"><option value="blur">Desfoque (do vídeo)</option><option value="fade">Esmaecer</option><option value="none">Corte seco</option></select></label></div>
       </fieldset>

@@ -25,6 +25,7 @@ import { makeUpdater, RESTART_CODE } from './updater.js';
 import { parseRef, refText } from '../public/shared/bible.js';
 import { makeSecurity, safeFetch } from './security.js';
 import { BIBLE_CATALOG } from './biblecatalog.js';
+import { exportThemes, importThemes } from './themepack.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })();
@@ -1732,6 +1733,28 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     io.emit('themes');
     broadcast();
     ok(res, { id });
+  }));
+  // Temas em lote: exporta todos (ou os escolhidos) num .zip com as imagens/vídeos; importa .zip ou .json
+  app.get('/api/themes/export', wrap((req, res) => {
+    const ids = String(req.query.ids || '').split(',').filter(Boolean);
+    const list = repo.listThemes().filter((t) => !ids.length || ids.includes(t.id));
+    if (!list.length) throw new Error('Nenhum tema seu para exportar (crie um em + Criar tema)');
+    const buf = exportThemes(list, mediaDir);
+    res.setHeader('content-type', 'application/zip');
+    res.setHeader('content-disposition', `attachment; filename="temas-projecao-${new Date().toISOString().slice(0, 10)}.zip"`);
+    res.end(buf);
+  }));
+  const themeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 ** 3, files: 20 } });
+  app.post('/api/themes/import', themeUpload.array('files', 20), wrap((req, res) => {
+    if (!req.files?.length) throw new Error('Envie o arquivo .zip de temas');
+    const names = [];
+    for (const f of req.files) {
+      const existingIds = new Set(repo.listThemes().map((t) => t.id));
+      const fname = Buffer.from(f.originalname, 'latin1').toString('utf8');
+      for (const t of importThemes(f.buffer, fname, { mediaDir, mediaExt: MEDIA_EXT, existingIds })) { repo.saveTheme(t); names.push(t.name); }
+    }
+    io.emit('themes');
+    ok(res, { count: names.length, names });
   }));
   app.delete('/api/themes/:id', (req, res) => {
     repo.deleteTheme(req.params.id);
