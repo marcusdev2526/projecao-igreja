@@ -85,7 +85,7 @@
         lastSpin = dw.startedAt;
         const startIn = dw.startedAt - (Date.now() + skew);
         const total = (dw.intro ? INTRO : 0) + dw.dur;
-        if (startIn > -total) playDrawSound({ startIn, intro: !!dw.intro, introLogo: INTRO_LOGO, introTotal: INTRO, dur: dw.dur });
+        if (startIn > -total) playDrawSound({ startIn, intro: !!dw.intro, dur: dw.dur });
       } else if (!dw || dw.phase !== 'spin') { if (lastSpin) stopDrawSound(); lastSpin = 0; }
     }
     // fundo reage ao refrão

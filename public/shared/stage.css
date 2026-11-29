@@ -730,3 +730,21 @@
 /* logo pequena da igreja embaixo no sorteio/cronômetro (como nos louvores); some só durante a logo grande da abertura */
 .wg-past { bottom: 17%; }
 .stage:has(.content-layer:not(.leave) .wg-draw.p-logo) .mark { opacity: 0 !important; }
+/* ===== abertura do sorteio (versão 2): vinheta com a logo ===== */
+.wg-intro { display: grid; place-items: center; }
+.wg-brand { grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; align-items: center; opacity: 0; }
+.wg-brand .wg-logo { grid-area: auto; width: 380px; max-height: 380px; opacity: 1; animation: none; position: relative; z-index: 1; }
+.wg-intro-t { margin-top: 26px; font-family: var(--kw-font, Unbounded, sans-serif); font-weight: 800; font-size: 92px; letter-spacing: .04em; text-transform: uppercase; text-align: center; line-height: 1; opacity: 0; }
+.wg-intro-t span { display: block; margin-top: 14px; font-family: var(--serif-font, Georgia, serif); font-style: italic; font-weight: 400; font-size: 54px; letter-spacing: 0; text-transform: none; color: var(--sub, #cfe0ff); }
+.wg-ring { position: absolute; left: 50%; top: 190px; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; border: 6px solid rgba(255,214,110,.85); box-shadow: 0 0 40px rgba(255,214,110,.6), inset 0 0 30px rgba(255,214,110,.4); opacity: 0; }
+.wg-draw.p-logo .wg-brand { animation: wgb-life 2.6s linear both; }
+.wg-draw.p-logo .wg-brand .wg-logo { animation: wgb-logo 2.6s cubic-bezier(.2,.8,.2,1) both; }
+.wg-draw.p-logo .wg-intro-t { animation: wgb-title 2.6s cubic-bezier(.2,.8,.2,1) both; }
+.wg-draw.p-logo .wg-ring { animation: wgb-ring 1.4s .55s cubic-bezier(.1,.7,.3,1) both; }
+.wg-draw.p-logo .wg-ring.r2 { animation-delay: .75s; border-color: rgba(120,180,255,.8); box-shadow: 0 0 40px rgba(120,180,255,.6); }
+@keyframes wgb-life { 0% { opacity: 1; } 88% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
+@keyframes wgb-logo { 0% { opacity: 0; transform: scale(.55) translateY(30px); filter: blur(16px) brightness(2); } 22% { opacity: 1; transform: scale(1.06); filter: blur(0) brightness(1.6) drop-shadow(0 0 70px rgba(255,220,140,.9)); } 34% { transform: scale(1); filter: brightness(1) drop-shadow(0 0 40px rgba(120,180,255,.55)); } 100% { opacity: 1; transform: scale(1.02); filter: drop-shadow(0 0 30px rgba(120,180,255,.45)); } }
+@keyframes wgb-title { 0%, 30% { opacity: 0; transform: translateY(30px); letter-spacing: .3em; } 48% { opacity: 1; transform: none; letter-spacing: .04em; } 100% { opacity: 1; } }
+@keyframes wgb-ring { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(3.2); } }
+.wg-count.go { animation: wg-count .9s cubic-bezier(.2,.8,.2,1) both; }
+.wg-draw.p-count .wg-brand, .wg-draw.p-reel .wg-brand { display: none; }

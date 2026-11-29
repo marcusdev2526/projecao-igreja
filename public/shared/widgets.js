@@ -2,7 +2,27 @@
 // Os tempos vêm no relógio do servidor; cada tela corrige a diferença (skew) ao receber o estado.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export const INTRO_LOGO = 1700, INTRO = 4700; // abertura do sorteio: logo + 3, 2, 1
+// abertura do sorteio: logo da igreja (com vinheta) e depois 3, 2, 1 — um número a cada COUNT_STEP
+export const INTRO_LOGO = 2600, COUNT_STEP = 900, INTRO = INTRO_LOGO + 3 * COUNT_STEP;
+// Batidas da roleta: começa rápida e vai freando até parar no ganhador (a última batida = revelação).
+// A tela troca o nome e o som dá um "tic" exatamente nas mesmas batidas.
+const tickCache = new Map();
+export function drawTicks(dur) {
+  if (tickCache.has(dur)) return tickCache.get(dur);
+  const out = [];
+  let t = 0;
+  while (t < dur - 120) {
+    out.push(t);
+    const x = t / dur;
+    t += 85 + 520 * Math.pow(x, 2.4);
+  }
+  // espaça a sobra para a última batida cair certinho no fim
+  const k = dur / (t || 1);
+  const ticks = out.map((v) => Math.round(v * k));
+  ticks.push(dur);
+  tickCache.set(dur, ticks);
+  return ticks;
+}
 export function fmtTime(ms) {
   const t = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
@@ -28,7 +48,7 @@ export function widgetHTML(w) {
     const done = w.phase === 'done';
     const intro = w.phase === 'spin' && w.intro;
     return `<div class="wg wg-draw ${w.phase} ${intro ? 'has-intro p-logo' : ''}" data-wg='${esc(JSON.stringify({ ...w, names: undefined }))}' data-names='${esc(JSON.stringify(w.names || []))}'>
-      ${intro ? `<div class="wg-intro">${w.logo ? `<img class="wg-logo" src="${esc(w.logo)}" alt="">` : `<div class="wg-logo-t">${esc(w.title || 'Sorteio')}</div>`}<div class="wg-count"></div></div>` : ''}
+      ${intro ? `<div class="wg-intro"><div class="wg-brand"><i class="wg-ring"></i><i class="wg-ring r2"></i>${w.logo ? `<img class="wg-logo" src="${esc(w.logo)}" alt="">` : ''}<div class="wg-intro-t">${esc(w.title || 'Sorteio')}${w.prize ? `<span>${esc(w.prize)}</span>` : ''}</div></div><div class="wg-count"></div></div>` : ''}
       <div class="wg-rays"></div>
       <div class="wg-main">
       <div class="wg-title">${esc(w.title || 'Sorteio')}</div>
@@ -64,7 +84,7 @@ export function tickWidgets(root, now) {
       const phase = t0 < INTRO_LOGO ? 'p-logo' : t0 < INTRO ? 'p-count' : 'p-reel';
       if (!el.classList.contains(phase)) { el.classList.remove('p-logo', 'p-count', 'p-reel'); el.classList.add(phase); }
       if (phase === 'p-count') {
-        const n = String(3 - Math.floor((t0 - INTRO_LOGO) / 1000));
+        const n = String(3 - Math.floor((t0 - INTRO_LOGO) / COUNT_STEP));
         const c = el.querySelector('.wg-count');
         if (c && c.textContent !== n) { c.textContent = n; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
       }
@@ -84,7 +104,10 @@ export function tickWidgets(root, now) {
       return;
     }
     // gira rápido e vai freando (todas as telas mostram o mesmo nome no mesmo instante)
-    const steps = Math.floor(w.spins * (1 - Math.pow(1 - t, 3)));
+    // quantas batidas já passaram (mesma conta do som)
+    const ticks = drawTicks(w.dur);
+    let steps = 0;
+    while (steps < ticks.length && ticks[steps] <= t0) steps++;
     const n = names[(w.seed + steps) % names.length];
     if (nameEl.textContent !== n) { nameEl.textContent = n; sizeName(nameEl); nameEl.classList.remove('tick'); void nameEl.offsetWidth; nameEl.classList.add('tick'); }
   });
