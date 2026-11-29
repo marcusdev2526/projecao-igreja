@@ -44,7 +44,7 @@
 .serif { font-family: var(--serif-font); font-style: italic; font-weight: 400; font-size: 150px; letter-spacing: -.01em; }
 .pl { font-family: var(--kw-font); font-weight: 600; font-size: 70px; text-transform: var(--kw-case, uppercase); }
 .ln:not(.has-kw) .serif { font-size: 130px; }
-.ab, .bl { font-family: var(--kw-font); font-weight: 600; font-size: 38px; letter-spacing: .12em; text-transform: uppercase; opacity: .92; }
+.ab, .bl { font-family: var(--kw-font); font-weight: 600; font-size: 38px; letter-spacing: .12em; text-transform: var(--kw-case, uppercase); opacity: .92; }
 .ab { margin-bottom: 10px; }
 .bl { margin-top: 14px; }
 .plain-line .mn { font-family: var(--plain-font); font-weight: 700; font-size: 92px; line-height: 1.12; letter-spacing: -.01em; }

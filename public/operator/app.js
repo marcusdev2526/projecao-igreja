@@ -1343,6 +1343,14 @@ $('stTest').onclick = async () => {
 };
 
 $('edCancel').onclick = () => $('editor').close();
+// Tirar destaque: limpa as marcações da letra (traduções e cabeçalho ficam) e não destaca mais sozinho
+$('edNoKw').onclick = () => {
+  const src = $('edSource').value.split('\n').map((l) => {
+    if (/^\s*\|/.test(l) || /^\s*\[.*\]\s*$/.test(l) || /^\s*[\p{L} ]{2,20}:\s/u.test(l)) return l;
+    return l.replace(/[*^~]/g, '').replace(/(^|\s)_([^_\n]+)_/g, '$1$2').replace(/\s+/g, ' ').trim();
+  }).join('\n');
+  edSet(setAutoKw(src, false), 'Destaque tirado: a letra fica toda igual (Desfazer volta)');
+};
 $('edStyle').onchange = () => edSet(setStyleHeader($('edSource').value, $('edStyle').value), $('edStyle').value === 'simples' ? 'Este louvor aparece simples, como a Bíblia' : $('edStyle').value ? 'Este louvor aparece com destaque' : 'Este louvor segue o padrão do culto');
 $('edAutoKw').onchange = () => edSet(setAutoKw($('edSource').value, $('edAutoKw').checked), $('edAutoKw').checked ? 'Destaque automático ligado neste louvor' : 'Este louvor fica sem destaque (a não ser o que você marcar)');
 $('edSave').onclick = async () => {
@@ -1534,6 +1542,8 @@ async function openThemeEditor(theme) {
   teDraft.logo = { ...base.logo, ...teDraft.logo };
   teDraft.transition ||= base.transition;
   teDraft.clearLogo ??= false;
+  teDraft.text = { ...(teDraft.text || {}) };
+  teDraft.text.simple ??= false;
   await loadMedia();
   fillSelect($('teAnim'), THEMES.filter((t) => t.id !== 'simples').map((t) => [t.id, t.name]));
   fillSelect($('teKw'), FONTS.kw.map((f) => [f, f]));
@@ -1575,7 +1585,7 @@ function updateThemeForm() {
   });
   document.querySelectorAll('#teSample button').forEach((b) => b.classList.toggle('on', +b.dataset.v === teSample));
   teStage.setTheme('preview', { ...teDraft, name: $('teName').value });
-  teStage.show(slideHTML(TE_SAMPLES[teSample], teSample === 0 ? 'pt' : 'pt-en'), { animate: false });
+  teStage.show(slideHTML(TE_SAMPLES[teSample], teSample === 0 ? 'pt' : 'pt-en', { style: teDraft?.text?.simple ? 'simples' : 'arte' }), { animate: false });
 }
 $('teForm').oninput = (e) => {
   const k = e.target.dataset.k;

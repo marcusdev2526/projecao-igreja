@@ -332,7 +332,7 @@
   <div class="modal-h">
     <h2 id="edTitle">Novo louvor</h2>
     <div class="acts">
-      <button class="btn sm" id="edKw" title="Sugere a palavra-chave de cada slide (estilo do vídeo)">Destacar palavras</button><label class="ed-akw" title="Como este louvor aparece no telão">Estilo <select class="sel sm" id="edStyle"><option value="">Padrão do culto</option><option value="arte">Com destaque</option><option value="simples">Simples (como a Bíblia)</option></select></label><label class="chk ed-akw" title="Desmarcado: o telão não destaca palavras sozinho neste louvor (só o que você marcar com *palavra*)"><input type="checkbox" id="edAutoKw" checked> Destaque automático</label>
+      <button class="btn sm" id="edKw" title="Sugere a palavra-chave de cada slide (estilo do vídeo)">Destacar palavras</button><button class="btn sm" id="edNoKw" title="Apaga as marcações de destaque (*palavra*, _itálico_, ^acima^, ~abaixo~) desta letra">Tirar destaque</button><label class="ed-akw" title="Como este louvor aparece no telão">Estilo <select class="sel sm" id="edStyle"><option value="">Padrão do culto</option><option value="arte">Com destaque</option><option value="simples">Simples (como a Bíblia)</option></select></label><label class="chk ed-akw" title="Desmarcado: o telão não destaca palavras sozinho neste louvor (só o que você marcar com *palavra*)"><input type="checkbox" id="edAutoKw" checked> Destaque automático</label>
       <button class="btn sm" id="edOfficial" title="Colocar o inglês: tradução automática ou letra oficial">Inglês</button>
       <button class="btn sm" id="edTr" hidden>Traduzir</button>
       <button class="btn sm" id="edUndo" title="Desfazer a última sugestão" disabled>↶ Desfazer</button>
@@ -444,6 +444,7 @@
         <div class="row"><label class="grow">Palavra-chave <select class="sel" data-k="text.kwFont" id="teKw"></select></label><label class="grow">Texto <select class="sel" data-k="text.bodyFont" id="teBody"></select></label></div>
         <div class="row"><label class="grow">Itálico <select class="sel" data-k="text.serifFont" id="teSerif"></select></label><label class="grow">Tamanho <input type="range" min="60" max="130" step="5" data-k="text.size"><output data-o="text.size"></output></label></div>
         <div class="row"><label class="grow">Tamanho da palavra-chave (destaque) <input type="range" min="50" max="150" step="5" data-k="text.kwSize"><output data-o="text.kwSize"></output></label></div>
+        <div class="row"><label class="chk"><input type="checkbox" data-k="text.simple"> <b>Letra simples</b> (sem palavras gigantes, igual à Bíblia)</label></div>
         <div class="row"><label class="chk"><input type="checkbox" data-k="text.upper"> Palavra-chave em MAIÚSCULAS</label><label class="chk"><input type="checkbox" data-k="text.glow"> Brilho e sombra</label></div>
       </fieldset>
       <fieldset><legend>Logo e transição</legend>
