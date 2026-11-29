@@ -1,5 +1,6 @@
 // Renderização de um slide no "palco" 1920x1080 (telão, prévia e editor usam o mesmo código).
 import { themeById, applyCustomTheme, resetTheme } from './themes.js';
+import { widgetHTML } from './widgets.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -55,6 +56,7 @@ function lineHTML(line, asIs = false) {
 export function slideHTML(slide, mode = 'pt') {
   if (!slide) return '';
   if (slide.kind === 'bible') return bibleHTML(slide, mode);
+  if (slide.kind === 'widget') return widgetHTML(slide.widget);
   if (slide.kind === 'media') {
     const u = esc(slide.url || '');
     if (slide.mtype === 'video') return `<div class="media-full"><canvas class="amb" width="32" height="18"></canvas><video src="${u}" playsinline preload="auto" disablepictureinpicture disableremoteplayback></video></div>`;
@@ -172,6 +174,8 @@ export function createStage(container, { live = false } = {}) {
   stage.className = 'stage';
   stage.innerHTML = '<div class="bg"></div><div class="dim"></div><div class="layers"></div><div class="logo"></div><div class="mark"></div><div class="black"></div>';
   container.appendChild(stage);
+  // a fonte da letra chega depois: mede de novo para não cortar
+  try { document.fonts?.addEventListener('loadingdone', () => stage.querySelectorAll('.content-layer').forEach(fit)); } catch {}
   const api = {
     el: stage,
     themeId: null,
@@ -189,6 +193,7 @@ export function createStage(container, { live = false } = {}) {
         sliceBg(stage);
       }
       const s = Math.min(w / W, h / 1080);
+      if (Math.abs((api.lastS || 0) - s) > 0.001) { api.lastS = s; requestAnimationFrame(() => stage.querySelectorAll('.content-layer').forEach(fit)); }
       stage.style.transform = `translate(${(w - W * s) / 2}px, ${(h - 1080 * s) / 2}px) scale(${s})`;
     },
     // def = definição de tema personalizado (opcional); sem def usa um tema pronto
@@ -284,17 +289,32 @@ function ambientVideo(layer) {
   v.addEventListener('playing', () => setTimeout(draw, 300), { once: true });
 }
 
-// Reduz o texto se passar da área segura (8% de margem)
+// Reduz o texto se passar da área segura. Mede TODAS as linhas (algumas passam da caixa do slide
+// para os dois lados, e o scrollWidth só vê o lado direito). --safe = margem do telão (Configurações).
 export function fit(layer) {
   const c = layer.querySelector('.slide-content');
   if (!c) return;
   c.style.transform = '';
-  const maxW = Math.min(layer.clientWidth || 1920, 1920) * 0.84;
-  const maxH = 1080 * 0.84;
-  const w = c.scrollWidth;
-  const h = c.scrollHeight;
-  // --fs = tamanho do texto do tema (100% = normal)
-  const fs = parseFloat(getComputedStyle(c).getPropertyValue('--fs')) || 1;
+  const cs = getComputedStyle(c);
+  const safe = Math.min(0.25, Math.max(0.02, parseFloat(cs.getPropertyValue('--safe')) || 0.08));
+  const W = layer.clientWidth || 1920;
+  const maxW = Math.min(W, 1920 * 1.15) * (1 - 2 * safe);
+  const maxH = 1080 * (1 - 2 * safe);
+  const k = c.getBoundingClientRect().width / (c.offsetWidth || 1) || 1; // escala do palco na tela
+  const r0 = c.getBoundingClientRect();
+  let L = r0.left, T = r0.top, R = r0.right, B = r0.bottom;
+  for (const e of c.querySelectorAll('*')) {
+    const q = e.getBoundingClientRect();
+    if (!q.width || !q.height) continue;
+    if (q.left < L) L = q.left; if (q.right > R) R = q.right; if (q.top < T) T = q.top; if (q.bottom > B) B = q.bottom;
+  }
+  // tamanho real do conteúdo e quanto ele está fora do centro (em pixels do palco)
+  const w = Math.max(c.scrollWidth, (R - L) / k);
+  const h = Math.max(c.scrollHeight, (B - T) / k);
+  const lr = layer.getBoundingClientRect();
+  const dx = ((L + R) / 2 - (lr.left + lr.right) / 2) / k;
+  const fs = parseFloat(cs.getPropertyValue('--fs')) || 1;
   const s = Math.min(fs, maxW / w, maxH / h);
-  if (s !== 1) c.style.transform = `scale(${s})`;
+  const shift = Math.abs(dx) > 2 && s < fs ? `translateX(${(-dx).toFixed(1)}px) ` : '';
+  if (s !== 1 || shift) c.style.transform = `${shift}scale(${s})`;
 }

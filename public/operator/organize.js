@@ -263,6 +263,7 @@ export function initOrganize(ctx) {
     $('chDeck').innerHTML = '<option value="">Sem avisos</option>' + decks.map((d) => `<option value="${d.id}">${esc(d.title)} (${d.count})</option>`).join('');
     $('chDeck').value = c.deckId || '';
     $('chStartScr').value = c.startScreen || 'logo';
+    $('chSafe').value = c.safe || 8; $('chSafeO').textContent = $('chSafe').value + '%';
     $('chAutoKw').checked = c.autoKw !== false;
     $('bkDir').value = bk.dir || '';
     $('bkOn').checked = !!bk.on;
@@ -273,12 +274,22 @@ export function initOrganize(ctx) {
   $('settingsBtn').addEventListener('click', () => loadChurch().catch(() => {}));
   $('stSave').addEventListener('click', async () => {
     try {
-      await api('/api/settings/church', { method: 'PUT', body: { name: $('chName').value.trim(), logo: $('chLogo').value, mark: $('chMark').checked, start: $('chStart').value, waitText: $('chText').value.trim(), deckId: $('chDeck').value, startScreen: $('chStartScr').value, autoKw: $('chAutoKw').checked } });
+      await api('/api/settings/church', { method: 'PUT', body: { name: $('chName').value.trim(), logo: $('chLogo').value, mark: $('chMark').checked, start: $('chStart').value, waitText: $('chText').value.trim(), deckId: $('chDeck').value, startScreen: $('chStartScr').value, autoKw: $('chAutoKw').checked, safe: +$('chSafe').value } });
       await api('/api/settings/backup', { method: 'PUT', body: { dir: $('bkDir').value.trim(), on: $('bkOn').checked } });
     } catch (e) {
       toast(e.message);
     }
   });
+  // Margem do telão: muda na hora (já dá para ver no telão com a grade ligada)
+  let safeT;
+  $('chSafe').oninput = () => {
+    $('chSafeO').textContent = $('chSafe').value + '%';
+    clearTimeout(safeT);
+    safeT = setTimeout(() => api('/api/settings/church', { method: 'PUT', body: { safe: +$('chSafe').value } }).catch(() => {}), 150);
+  };
+  let gridOn = false;
+  $('chGrid').onclick = () => { gridOn = !gridOn; cmd({ type: 'test-grid', value: gridOn }); $('chGrid').textContent = gridOn ? 'Esconder grade' : 'Mostrar grade no telão'; $('chGrid').classList.toggle('primary', gridOn); };
+  $('settings')?.addEventListener('close', () => { if (gridOn) $('chGrid').click(); });
   // Levar tudo para outro computador
   $('trExport').onclick = () => {
     const a = document.createElement('a');

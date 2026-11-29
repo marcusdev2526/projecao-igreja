@@ -40,7 +40,7 @@
 .ln { display: flex; flex-direction: column; align-items: center; }
 .ln .mn { line-height: 1; }
 .has-kw .mn { white-space: nowrap; display: flex; align-items: baseline; justify-content: center; gap: .18em; }
-.kw { font-family: var(--kw-font); font-weight: 800; font-synthesis: none; font-size: 210px; letter-spacing: -.02em; text-transform: var(--kw-case, uppercase); line-height: .95; }
+.kw { font-family: var(--kw-font); font-weight: 800; font-synthesis: none; font-size: calc(210px * var(--kws, 1)); letter-spacing: -.02em; text-transform: var(--kw-case, uppercase); line-height: .95; }
 .serif { font-family: var(--serif-font); font-style: italic; font-weight: 400; font-size: 150px; letter-spacing: -.01em; }
 .pl { font-family: var(--kw-font); font-weight: 600; font-size: 70px; text-transform: var(--kw-case, uppercase); }
 .ln:not(.has-kw) .serif { font-size: 130px; }
@@ -51,7 +51,7 @@
 .mode-single .plain-line .mn { font-size: 96px; }
 
 /* Bilíngue: principal menor, tradução embaixo */
-.mode-bi .kw { font-size: 160px; }
+.mode-bi .kw { font-size: calc(160px * var(--kws, 1)); }
 .mode-bi .serif { font-size: 116px; }
 .mode-bi .plain-line .mn { font-size: 80px; }
 .divider { width: 180px; height: 3px; background: var(--sub); opacity: .55; margin: 38px auto 30px; border-radius: 2px; }
@@ -559,7 +559,7 @@
 /* ===== Marca da igreja (logo pequena, monocromática, embaixo no centro) =====
    Usa a silhueta da logo pintada com a cor do texto do tema: branca nos temas escuros,
    escura nos claros. Alguns temas ajustam a cor para combinar com a paleta. */
-.stage .mark { position: absolute; left: 50%; bottom: 44px; width: 96px; height: 95px; transform: translateX(-50%); pointer-events: none; z-index: 3;
+.stage .mark { position: absolute; left: 50%; bottom: calc(44px + 1080px * var(--safe-x, 0)); width: 96px; height: 95px; transform: translateX(-50%); pointer-events: none; z-index: 3;
   background: var(--mark, var(--fg, #fff)); -webkit-mask: var(--mark-img) center / contain no-repeat; mask: var(--mark-img) center / contain no-repeat;
   opacity: 0; transition: opacity .8s ease; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .35)); }
 .stage.has-mark .mark { opacity: var(--mark-op, .6); }
@@ -631,14 +631,14 @@
 
 /* Cartaz: Anton alta e condensada */
 .theme-cartaz-alto { --fg: #ffffff; --sub: rgba(235,235,235,.75); --kw-font: 'Anton', Impact, sans-serif; }
-.theme-cartaz-alto .kw { font-weight: 400; font-size: 250px; letter-spacing: .01em; line-height: .9; }
+.theme-cartaz-alto .kw { font-weight: 400; font-size: calc(250px * var(--kws, 1)); letter-spacing: .01em; line-height: .9; }
 .theme-cartaz-alto .serif { font-family: 'Playfair Display', Georgia, serif; font-style: italic; }
 
 /* Elegante: tudo em serifa, sem caixa-alta */
 .theme-elegante { --fg: #f6f1e8; --sub: rgba(230,220,205,.75); --kw-font: 'Instrument Serif', Georgia, serif; --kw-case: none; }
 .theme-elegante .bg { background: #0d1210; }
 .theme-elegante .spot { background: radial-gradient(ellipse, rgba(220,235,215,.12), rgba(200,220,195,.04) 42%, transparent 70%); }
-.theme-elegante .kw { font-weight: 400; font-style: italic; font-size: 230px; letter-spacing: -.02em; }
+.theme-elegante .kw { font-weight: 400; font-style: italic; font-size: calc(230px * var(--kws, 1)); letter-spacing: -.02em; }
 .theme-elegante { --plain-font: 'Instrument Serif', Georgia, serif; }
 .theme-elegante .pl { font-family: 'Instrument Serif', Georgia, serif; text-transform: none; }
 .theme-elegante .plain-line .mn, .theme-elegante .bible .verse { font-weight: 400; font-size: 104px; }
@@ -680,3 +680,28 @@
 .stage.video-on .bg, .stage.video-on .dim, .stage.video-on .mark { visibility: hidden; }
 .stage.video-on .bg svg { display: none; }
 .stage.video-on .content-layer:not(.leave) .media-full video { will-change: auto; }
+
+/* ================= Cronômetro e Sorteio no telão ================= */
+.wg { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--fg, #fff); width: 100%; height: 100%; }
+.wg-title { font-family: var(--plain-font, Inter, sans-serif); font-weight: 700; font-size: 64px; letter-spacing: .02em; text-transform: uppercase; opacity: .92; max-width: 82%; line-height: 1.1; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
+.wg-clock { font-family: var(--kw-font, 'Unbounded', sans-serif); font-weight: 800; font-size: 330px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 18px; text-shadow: 0 0 60px rgba(0,0,0,.45), 0 0 34px color-mix(in srgb, var(--fg, #fff) 25%, transparent); }
+.wg-end { font-family: var(--plain-font, Inter, sans-serif); font-size: 58px; font-weight: 700; margin-top: 14px; min-height: 70px; opacity: 0; transition: opacity .4s; }
+.wg-timer.over .wg-end { opacity: 1; }
+.wg-timer.over .wg-clock { animation: wg-blink 1s steps(2) infinite; color: #ff6b5e; }
+.wg-timer.last .wg-clock { color: #ffcf4a; animation: wg-pulse 1s ease infinite; }
+.wg-timer.paused .wg-clock { opacity: .55; }
+@keyframes wg-blink { 50% { opacity: .25; } }
+@keyframes wg-pulse { 50% { transform: scale(1.04); } }
+.wg-prize { font-family: var(--serif-font, Georgia, serif); font-style: italic; font-size: 62px; margin-top: 8px; opacity: .9; color: var(--sub, #cfe0ff); max-width: 82%; }
+.wg-reel { margin-top: 40px; min-height: 230px; display: grid; place-items: center; max-width: 88%; }
+.wg-name { font-family: var(--kw-font, 'Unbounded', sans-serif); font-weight: 800; font-size: 150px; line-height: 1.05; letter-spacing: -.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.wg-draw.ready .wg-name { font-size: 96px; opacity: .85; }
+.wg-name.tick { animation: wg-tick .12s ease-out; }
+@keyframes wg-tick { from { transform: translateY(-18px); opacity: .4; } }
+.wg-draw.landed .wg-name, .wg-draw.done .wg-name { color: #ffd24a; animation: wg-win 1s cubic-bezier(.2,.9,.3,1.3) both; text-shadow: 0 0 50px rgba(255,210,74,.55); }
+@keyframes wg-win { from { transform: scale(.6); } 60% { transform: scale(1.12); } to { transform: scale(1); } }
+.wg-sub { font-family: var(--plain-font, Inter, sans-serif); font-size: 50px; font-weight: 600; margin-top: 18px; min-height: 60px; opacity: .9; }
+.wg-past { position: absolute; bottom: 8%; left: 10%; right: 10%; font-family: var(--plain-font, Inter, sans-serif); font-size: 30px; opacity: .7; }
+.wg-confetti { position: absolute; inset: -10% 0 0; pointer-events: none; overflow: hidden; }
+.wg-confetti i { position: absolute; top: -40px; border-radius: 3px; animation: wg-fall linear both; }
+@keyframes wg-fall { to { transform: translateY(1250px) rotate(var(--r)); opacity: .9; } }

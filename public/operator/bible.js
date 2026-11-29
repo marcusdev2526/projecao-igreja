@@ -1,5 +1,5 @@
 // Tela da Bíblia: grade de livros, capítulos e versículos, lista com versões, favoritos, histórico e busca rápida
-import { BOOKS, GROUPS, refText, bookName } from '/shared/bible.js';
+import { BOOKS, GROUPS, refText, bookName, findBook } from '/shared/bible.js';
 
 export function initBibleView({ api, cmd, toast, esc, getLive, getService, openService, loadVersions, onState, itemBadge = () => '', openItem = () => {} }) {
   const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
         if (l?.kind === 'bible' && l.bible) loadChapter(l.bible.book, l.bible.chapter, { focus: l.slide?.verse });
         else loadChapter(st.book, st.chapter);
       }
-      setTimeout(() => $('bvQ').focus(), 50);
+      document.activeElement?.blur?.();
       renderSvc();
     }
   }
@@ -402,15 +402,98 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
   };
   $('bvHistBtn').onclick = async () => showPop('Últimos projetados', await api('/api/bible/history'));
 
-  // Digitar em qualquer lugar da tela da Bíblia vai para a busca (como no Holyrics)
+  // ---------- Digitar e ir (como no Holyrics) ----------
+  // Na tela da Bíblia, qualquer letra abre a caixa: "rm" → Romanos, espaço/número → capítulo, espaço → versículo, Enter projeta.
+  const Q = { on: false, step: 'livro', book: '', bookN: null, ch: '', v: '' };
+  const qHint = () => document.querySelector('#bvQuick .qk-hint');
+  function quickOpen(first) {
+    Object.assign(Q, { on: true, step: 'livro', book: '', bookN: null, ch: '', v: '' });
+    $('bvQuick').hidden = false;
+    quickKey(first);
+  }
+  const quickClose = () => { Q.on = false; $('bvQuick').hidden = true; };
+  async function toChapterStep() {
+    Q.step = 'cap';
+    if (st.book !== Q.bookN) await loadChapter(Q.bookN, 1);
+    quickPaint();
+  }
+  async function toVerseStep() {
+    const c = +Q.ch || 1;
+    Q.ch = String(Math.min(c, st.chapters || c));
+    Q.step = 'vers';
+    if (st.book !== Q.bookN || st.chapter !== +Q.ch) await loadChapter(Q.bookN, +Q.ch);
+    quickPaint();
+  }
+  async function quickGo() {
+    if (Q.step === 'livro' && !Q.bookN) { const t = Q.book; quickClose(); $('bvQ').value = t; return search(t); } // não é livro: busca no texto
+    if (!Q.bookN) return;
+    const ch = Math.min(+Q.ch || 1, st.book === Q.bookN ? st.chapters || 999 : 999);
+    const v = Math.max(1, +Q.v || 1);
+    quickClose();
+    await loadChapter(Q.bookN, ch, { focus: v, project: true });
+  }
+  function quickKey(k) {
+    if (k === 'Escape') return quickClose();
+    if (k === 'Enter') return quickGo();
+    if (k === 'Backspace') {
+      if (Q.step === 'vers') { if (Q.v) Q.v = Q.v.slice(0, -1); else Q.step = 'cap'; }
+      else if (Q.step === 'cap') { if (Q.ch) Q.ch = Q.ch.slice(0, -1); else Q.step = 'livro'; }
+      else { Q.book = Q.book.slice(0, -1); if (!Q.book) return quickClose(); }
+      if (Q.step === 'livro') Q.bookN = findBook(Q.book)?.n || null;
+      return quickPaint();
+    }
+    const sep = k === ' ' || k === ':' || k === '.' || k === ',' || k === 'Tab';
+    if (Q.step === 'livro') {
+      if (sep) return Q.bookN ? toChapterStep() : quickPaint();
+      // número depois das letras = capítulo ("rm8" → Romanos 8); 1/2/3 no começo = 1 Samuel, 2 Reis…
+      if (/^\d$/.test(k) && Q.book && /\p{L}/u.test(Q.book) && Q.bookN) { Q.ch = k; return toChapterStep(); }
+      if (k.length === 1 && /[\p{L}\d]/u.test(k)) { Q.book += k; Q.bookN = findBook(Q.book)?.n || null; }
+      return quickPaint();
+    }
+    if (Q.step === 'cap') {
+      if (sep) return toVerseStep();
+      if (/^\d$/.test(k) && Q.ch.length < 3) {
+        Q.ch += k;
+        // não cabe mais um dígito (ex.: Rute tem 4 capítulos): já vai para o versículo
+        if (st.chapters && +Q.ch * 10 > st.chapters) return toVerseStep();
+      }
+      return quickPaint();
+    }
+    if (Q.step === 'vers') {
+      if (/^\d$/.test(k) && Q.v.length < 3) {
+        Q.v += k;
+        if (+Q.v > st.verses.length) Q.v = String(st.verses.length);
+      }
+      return quickPaint();
+    }
+  }
+  function quickPaint() {
+    const b = Q.bookN ? bookName(Q.bookN) : '';
+    const cur = (step) => (Q.step === step ? 'cur' : '');
+    const vtext = Q.step === 'vers' && Q.v ? st.verses.find((x) => x.verse === +Q.v)?.text || '' : '';
+    document.querySelector('#bvQuick .qk-box').innerHTML = `
+      <div class="qk-row ${cur('livro')}"><span>Livro</span><b>${Q.bookN ? esc(b) : `<i>${esc(Q.book)}</i>`}</b></div>
+      <div class="qk-row ${cur('cap')}"><span>Capítulo</span><b>${esc(Q.ch) || (Q.step === 'cap' ? '<i>_</i>' : '')}</b></div>
+      <div class="qk-row ${cur('vers')}"><span>Versículo</span><b>${esc(Q.v) || (Q.step === 'vers' ? '<i>_</i>' : '')}</b></div>
+      ${vtext ? `<p class="qk-text">${esc(vtext)}</p>` : ''}`;
+    qHint().textContent = Q.step === 'livro'
+      ? (Q.bookN ? `Espaço ou número: capítulo · Enter: ${b} 1` : Q.book.length > 2 ? `Nenhum livro com "${Q.book}" · Enter busca no texto da Bíblia` : 'Digite as primeiras letras do livro (ex.: rm, g, jo, 1co)')
+      : Q.step === 'cap' ? `Capítulos: ${st.chapters || '…'} · Espaço: versículo · Enter projeta o versículo 1`
+      : `Versículos: ${st.verses.length} · Enter projeta · Backspace volta`;
+  }
+  $('bvQuick').addEventListener('mousedown', (e) => { if (e.target.id === 'bvQuick') quickClose(); });
   document.addEventListener('keydown', (e) => {
+    if (visible() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); quickClose(); $('bvQ').focus(); $('bvQ').select(); return; }
     if (!visible() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (Q.on) {
+      if (e.key.length === 1 || ['Enter', 'Escape', 'Backspace', 'Tab'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); quickKey(e.key); }
+      return;
+    }
     if (e.target.closest('input, textarea, select, dialog[open]')) return;
     if (e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      $('bvQ').focus();
-      $('bvQ').value = e.key;
+      quickOpen(e.key);
     }
   }, true);
 

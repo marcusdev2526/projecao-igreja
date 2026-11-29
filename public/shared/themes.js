@@ -284,7 +284,7 @@ export const FONTS = {
 export const newCustomTheme = () => ({
   name: 'Novo tema',
   bg: { type: 'anim', anim: 'aurora', color: '#101820', color2: '#3a1c4a', angle: 135, media: '', dim: 0, blur: 0, motion: 'none', mcolor: '#ffffff', speed: 100, mint: 60 },
-  text: { fg: '#ffffff', sub: '#cfe0ff', kwFont: 'Unbounded', bodyFont: 'Inter', serifFont: 'Instrument Serif', upper: true, glow: true, size: 100 },
+  text: { fg: '#ffffff', sub: '#cfe0ff', kwFont: 'Unbounded', bodyFont: 'Inter', serifFont: 'Instrument Serif', upper: true, glow: true, size: 100, kwSize: 100 },
   logo: { media: '', pos: 'br', size: 9 },
   transition: 'blur',
 });
@@ -357,6 +357,7 @@ export function applyCustomTheme(stage, def) {
   set('--kw-case', tx.upper === false ? 'none' : 'uppercase');
   set('--glow', tx.glow === false ? 'none' : `0 0 36px ${escAttr(tx.fg || '#fff')}55, 0 4px 24px rgba(0,0,0,.45)`);
   set('--fs', String((+tx.size || 100) / 100));
+  set('--kws', String((+tx.kwSize || 100) / 100));
   const lg = def.logo || {};
   el.querySelector('.logo').innerHTML = lg.media ? `<img src="${escAttr(lg.media)}" alt="" class="pos-${escAttr(lg.pos || 'br')}" style="height:${(+lg.size || 9) * 10.8}px">` : '';
   el.classList.add('tr-' + (def.transition || 'blur'));
@@ -365,7 +366,7 @@ export function applyCustomTheme(stage, def) {
 // Limpa o que um tema personalizado colocou no palco
 export function resetTheme(stage) {
   [...stage.classList].filter((c) => c.startsWith('theme-') || c.startsWith('tr-')).forEach((c) => stage.classList.remove(c));
-  ['--fg', '--sub', '--kw-font', '--plain-font', '--serif-font', '--kw-case', '--glow', '--fs'].forEach((k) => stage.style.removeProperty(k));
+  ['--fg', '--sub', '--kw-font', '--plain-font', '--serif-font', '--kw-case', '--glow', '--fs', '--kws'].forEach((k) => stage.style.removeProperty(k));
   stage.querySelector('.dim').style.background = '';
   stage.querySelector('.logo').innerHTML = '';
   stage.querySelector('.bg').removeAttribute('style');

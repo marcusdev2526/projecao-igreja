@@ -1996,3 +1996,46 @@ body.right-min #library > :not(.rail) { display: none !important; }
 .bv-svc.drop-ready { box-shadow: inset 0 0 0 2px rgba(184,140,255,.35); }
 .bv-svc.drop-over { box-shadow: inset 0 0 0 2px #b88cff; background: color-mix(in srgb, #b88cff 7%, var(--panel)); }
 .bvs-drop { height: 3px; border-radius: 2px; background: #b88cff; margin: 1px 4px; box-shadow: 0 0 8px #b88cff; flex: none; }
+
+/* ================= Bíblia: digitar e ir (Holyrics) ================= */
+.bv-quick { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(5,8,14,.45); backdrop-filter: blur(2px); }
+.bv-quick[hidden] { display: none; }
+.qk-card { width: min(520px, 90vw); background: linear-gradient(180deg, #131a28, #0d121c); border: 1px solid #2a3550; border-radius: 16px; box-shadow: 0 24px 70px rgba(0,0,0,.6); padding: 18px 26px 16px; }
+.qk-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+.qk-top span { text-transform: none; letter-spacing: 0; color: #7fa8e8; }
+.qk-row { display: flex; align-items: baseline; gap: 16px; padding: 9px 12px; border-radius: 10px; opacity: .55; }
+.qk-row span { width: 96px; font-size: 14px; color: var(--muted); }
+.qk-row b { font-size: 30px; font-weight: 800; letter-spacing: -.01em; min-height: 36px; }
+.qk-row b i { font-style: normal; color: #9aa3ae; }
+.qk-row.cur { opacity: 1; background: rgba(58,134,255,.12); box-shadow: inset 3px 0 0 var(--accent); }
+.qk-row.cur b i { animation: qk-blink 1s steps(2) infinite; }
+@keyframes qk-blink { 50% { opacity: .25; } }
+.qk-text { margin: 10px 4px 0; font-size: 15px; line-height: 1.45; color: #dfe6f0; max-height: 7.5em; overflow: hidden; }
+.qk-hint { margin-top: 12px; padding-top: 10px; border-top: 1px solid #222c40; font-size: 12.5px; color: var(--muted); }
+.ed-akw { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+
+/* ================= Cronômetro e Sorteio (janelas) ================= */
+.wg-dlg { width: min(760px, 94vw); }
+.wgd-body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.wgd-body label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.wgd-body label.chk { flex-direction: row; align-items: center; color: var(--text); }
+.tm-time { display: grid; grid-template-columns: 110px 110px 1fr; gap: 10px; align-items: end; }
+.tm-time[hidden], #tmEndRow[hidden] { display: none; }
+.tm-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-presets button { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--ds-border, #2b3440); background: transparent; color: var(--text); cursor: pointer; }
+.tm-presets button:hover { background: var(--ds-hover, #182033); }
+.tm-live { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px; border-radius: 12px; background: #0b0f17; border: 1px solid var(--ds-border, #222c40); }
+.tm-live b { font: 800 44px Unbounded, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.tm-live span { color: var(--muted); font-size: 13px; }
+.wgd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.dr-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; }
+.dr-left, .dr-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+#drNames { min-height: 300px; resize: vertical; width: 100%; box-sizing: border-box; background: #0b0f17; color: var(--text); border: 1px solid var(--ds-border, #2b3440); border-radius: 10px; padding: 10px 12px; font: 14px/1.5 Inter, sans-serif; }
+.dr-opts { display: flex; flex-wrap: wrap; gap: 14px; }
+.dr-win { padding: 14px 16px; border-radius: 12px; background: linear-gradient(135deg, rgba(255,210,74,.12), rgba(255,210,74,.03)); border: 1px solid rgba(255,210,74,.35); }
+.dr-win span { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #ffd24a; }
+.dr-win b { font-size: 26px; font-weight: 800; }
+.dr-hist { font-size: 13px; max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+.btn.big { height: 44px; font-size: 16px; padding: 0 26px; }
+.av-card.k-timer .av-ic { color: #5cc8ff; } .av-card.k-draw .av-ic { color: #ffd24a; }
+@media (max-width: 720px) { .dr-body { grid-template-columns: 1fr; } }

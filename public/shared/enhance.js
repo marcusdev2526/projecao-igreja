@@ -129,7 +129,10 @@ export function autoKeywords(source, { title = '', max = 2 } = {}) {
 // Letra sem nenhum destaque (*palavra*, _serifa_, ^acima^, ~abaixo~): destaca sozinho na hora de projetar.
 // Não muda o louvor salvo; quem marcou à mão no editor continua do jeito que marcou.
 const HAS_MARKUP = /\*[^*\n]+\*|\^[^^\n]+\^|~[^~\n]+~|(^|\s)_[^_\n]+_/m;
+// "Destaque: não" no cabeçalho do louvor = o operador tirou o destaque de propósito: não destaca sozinho
+export const NO_AUTO_KW = /^\s*destaque\s*:\s*(n[aã]o|nenhum|off|sem)/im;
 export function withAutoKeywords(source, { title = '', max = 2 } = {}) {
+  if (NO_AUTO_KW.test(String(source || ''))) return source;
   const lyric = String(source || '').split('\n').filter((l) => !/^\s*\|/.test(l)).join('\n');
   if (HAS_MARKUP.test(lyric)) return source;
   try { return autoKeywords(source, { title, max }); } catch { return source; }
@@ -170,3 +173,16 @@ export function englishLines(text) {
     .filter((t) => t && !EN_LABEL.test(t) && !EN_META.test(t) && !t.startsWith('|') && t !== '---' && !isChordLine(t))
     .map((t) => t.replace(/\s*\(\s*(\d+\s*x|bis)\s*\)\s*$/i, ''));
 }
+
+// Liga/desliga o destaque automático do louvor (linha "Destaque: não" no cabeçalho)
+export function setAutoKw(source, on) {
+  const lines = String(source || '').replace(/\r/g, '').split('\n').filter((l) => !/^\s*destaque\s*:/i.test(l));
+  if (on) return lines.join('\n');
+  let at = 0;
+  while (at < lines.length && !lines[at].trim()) at++;
+  at++;
+  while (at < lines.length && /^(artista|autor|artist|author|tom|key|bpm|tags|ordem|order|notas?|note|ingl[eê]s|english)\s*:/i.test(lines[at].trim())) at++;
+  lines.splice(at, 0, 'Destaque: não');
+  return lines.join('\n');
+}
+export const HAS_KW_MARKUP = (source) => /\*[^*\n]+\*|\^[^^\n]+\^|~[^~\n]+~|(^|\s)_[^_\n]+_/m.test(String(source || '').split('\n').filter((l) => !/^\s*\|/.test(l)).join('\n'));

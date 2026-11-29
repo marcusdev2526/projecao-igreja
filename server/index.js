@@ -266,6 +266,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       start: repo.getSetting('wait_start', '19:00'),
       waitText: repo.getSetting('wait_text', 'O culto já vai começar'),
       deck: d ? { urls: d.urls, auto: d.auto || 8 } : null,
+      safe: Math.min(20, Math.max(3, +repo.getSetting('screen_safe', '8') || 8)), // margem do telão (%)
     };
   }
   // bloco (Abertura, Louvor…) em que o item atual está
@@ -384,6 +385,23 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     // mesmo objeto e mesma contagem: o telão nem percebe a troca e o vídeo não engasga
     if (same && (!live.player || (live.player.url === sp.url && live.player.status !== 'playing'))) live.player = sp;
   }
+  function cleanWidget(w) {
+    if (!w || typeof w !== 'object') return null;
+    const str = (v, n = 120) => String(v ?? '').slice(0, n);
+    const num = (v) => (Number.isFinite(+v) ? +v : 0);
+    const now = Date.now();
+    if (w.type === 'timer') {
+      return { type: 'timer', title: str(w.title), endText: str(w.endText, 80), mode: w.mode === 'up' ? 'up' : 'down', running: !!w.running,
+        remaining: Math.max(0, Math.min(864e5, num(w.remaining))), elapsed: Math.max(0, Math.min(864e5, num(w.elapsed))), since: now, at: now };
+    }
+    if (w.type === 'draw') {
+      const names = Array.isArray(w.names) ? w.names.slice(0, 80).map((x) => str(x, 80)) : [];
+      return { type: 'draw', title: str(w.title), prize: str(w.prize), phase: ['ready', 'spin', 'done'].includes(w.phase) ? w.phase : 'ready', count: Math.max(0, Math.round(num(w.count))),
+        names, winner: str(w.winner, 80), past: Array.isArray(w.past) ? w.past.slice(-8).map((x) => str(x, 60)) : [],
+        startedAt: now + 150, dur: Math.max(1500, Math.min(20000, num(w.dur) || 6000)), spins: Math.max(10, Math.min(400, Math.round(num(w.spins) || 60))), seed: Math.max(0, Math.round(num(w.seed))) };
+    }
+    return null;
+  }
   function frozenScreen() {
     const snap = live.screenSnap;
     if (!snap) return null;
@@ -424,6 +442,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       frozen: live.frozen,
       rehearsal: !!live.rehearsal,
       autoKw: repo.getSetting('auto_kw', '1') === '1',
+      testGrid: !!live.testGrid,
+      now: Date.now(),
       resume: live.resume ? { title: live.resume.title, slide: live.resume.slide, at: live.resume.at } : null,
       screen: live.frozen ? frozenScreen() : null,
       mode: live.mode,
@@ -602,6 +622,25 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         if (c.mtype === 'video' || c.mtype === 'audio') setPlayer({ url: c.url, type: c.mtype, name: live.title, status: 'paused', after: 'tema', itemId: null, seek: 0 });
         break;
       }
+      case 'widget': {
+        // Cronômetro / Sorteio no telão (o painel manda o estado; aqui só confere tamanhos)
+        const w = cleanWidget(c.widget);
+        if (!w) return;
+        if (live.kind === 'widget' && live.slides[0]?.widget?.type === w.type && c.update) {
+          live.slides = [{ ...live.slides[0], widget: w }];
+          break;
+        }
+        leaveItem(null);
+        live.kind = 'widget';
+        live.songId = null;
+        live.itemId = null;
+        live.title = w.type === 'timer' ? 'Cronômetro' : 'Sorteio';
+        live.slides = [{ index: 0, kind: 'widget', widget: w, name: w.title || live.title, code: w.type === 'timer' ? 'T' : 'S', lines: [] }];
+        live.index = 0;
+        uncover();
+        live.clear = false;
+        break;
+      }
       case 'deck': {
         const d = decks.get(c.id);
         if (!d) return;
@@ -719,6 +758,10 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         break;
       case 'black':
         live.black = typeof c.value === 'boolean' ? c.value : !live.black;
+        break;
+      case 'test-grid':
+        // grade de ajuste no telão: mostra a borda da tela e a área onde a letra fica
+        live.testGrid = !!c.value;
         break;
       case 'rehearsal': {
         // Ensaio: o telão fica parado no que está; a equipe passa o culto só na prévia e no retorno
@@ -1301,6 +1344,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (b.waitText != null) repo.setSetting('wait_text', String(b.waitText).slice(0, 80));
     if (b.deckId != null) repo.setSetting('wait_deck', String(b.deckId));
     if (['logo', 'espera', 'preto', 'nada'].includes(b.startScreen)) repo.setSetting('start_screen', b.startScreen);
+    if (b.safe != null && +b.safe >= 3 && +b.safe <= 20) repo.setSetting('screen_safe', String(Math.round(+b.safe)));
     if (typeof b.autoKw === 'boolean' && (repo.getSetting('auto_kw', '1') === '1') !== b.autoKw) {
       repo.setSetting('auto_kw', b.autoKw ? '1' : '0');
       // refaz os slides do louvor que está no ar

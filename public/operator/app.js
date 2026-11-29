@@ -10,9 +10,10 @@ import { initExtras } from '/operator/extras.js';
 import { initHelp } from '/operator/help.js';
 let MEDIA = null;
 import { renderProgress } from '/shared/progress.js';
-import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus, withAutoKeywords } from '/shared/enhance.js';
+import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTranslations, insertTranslations, setEnStatus, withAutoKeywords, setAutoKw, NO_AUTO_KW, HAS_KW_MARKUP } from '/shared/enhance.js';
 import { askText } from '/operator/ask.js';
 import { initQr } from '/operator/qr.js';
+import { initWidgets } from '/operator/widgets-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -983,6 +984,7 @@ _tudo é_ *GRAÇA*
 ~o que me basta~
 `;
 
+let edHadMarkup = false;
 async function openEditor(id) {
   edId = id || null;
   if (id) {
@@ -996,6 +998,8 @@ async function openEditor(id) {
     $('edTitle').textContent = 'Novo louvor';
   }
   $('edDelete').hidden = !id;
+  edHadMarkup = HAS_KW_MARKUP($('edSource').value);
+  $('edAutoKw').checked = !NO_AUTO_KW.test($('edSource').value);
   $('editor').showModal();
   syncMetaBar();
   renderEditorPreview();
@@ -1062,7 +1066,10 @@ $('edModes').onclick = (e) => { if (e.target.dataset.mode) { edMode = e.target.d
 function renderEditorPreview() {
   document.querySelectorAll('#edModes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === edMode));
   const p = parseSong($('edSource').value);
-  const slides = buildSlides(p, { maxLines: slideMaxLines(edMode) });
+  // a prévia mostra igual ao telão: com o destaque automático quando ele vale para este louvor
+  const autoOn = live?.autoKw !== false && !NO_AUTO_KW.test($('edSource').value) && !HAS_KW_MARKUP($('edSource').value);
+  const slides = buildSlides(autoOn ? parseSong(withAutoKeywords($('edSource').value, { title: p.title, max: slideMaxLines(edMode) })) : p, { maxLines: slideMaxLines(edMode) });
+  $('edAutoKw').checked = !NO_AUTO_KW.test($('edSource').value);
   const order = p.arrangement.join(' → ');
   $('edMeta').innerHTML = `<b>${esc(p.title || 'Sem título')}</b>${p.artist ? ' · ' + esc(p.artist) : ''}${p.key ? ' · Tom ' + esc(p.key) : ''}<br>
     ${p.sections.length} partes · ${slides.length} slides · ${p.hasEn ? (p.enStatus === 'auto' ? '<span class="ed-en">inglês automático (ao salvar, fica como revisado)</span>' : p.enStatus === 'oficial' ? 'inglês oficial' : 'com tradução EN') : 'sem tradução'}<br>Ordem: ${esc(order || '—')}`;
@@ -1290,8 +1297,11 @@ $('stTest').onclick = async () => {
 };
 
 $('edCancel').onclick = () => $('editor').close();
+$('edAutoKw').onchange = () => edSet(setAutoKw($('edSource').value, $('edAutoKw').checked), $('edAutoKw').checked ? 'Destaque automático ligado neste louvor' : 'Este louvor fica sem destaque (a não ser o que você marcar)');
 $('edSave').onclick = async () => {
-  const src0 = $('edSource').value;
+  let src0 = $('edSource').value;
+  // tirou todo o destaque que tinha marcado: entende que é para ficar SEM destaque (não destaca sozinho de novo)
+  if (edHadMarkup && !HAS_KW_MARKUP(src0) && !NO_AUTO_KW.test(src0)) { src0 = setAutoKw(src0, false); $('edSource').value = src0; toast('Destaque tirado: este louvor não vai destacar palavras sozinho (dá para religar em “Destaque automático”)'); }
   const body = { source: parseSong(src0).enStatus === 'auto' ? setEnStatus(src0, '') : src0, theme_id: $('edTheme').value };
   try {
     if (edId) await api('/api/songs/' + edId, { method: 'PUT', body });
@@ -1514,7 +1524,7 @@ function updateThemeForm() {
   document.querySelectorAll('#teForm [data-k]').forEach((i) => { const v = getK(teDraft, i.dataset.k); if (v == null) return; if (i.type === 'checkbox') i.checked = !!v; else if (document.activeElement !== i) i.value = v; });
   document.querySelectorAll('#teForm output').forEach((o) => {
     const v = getK(teDraft, o.dataset.o);
-    o.textContent = ['text.size', 'bg.dim', 'bg.speed', 'bg.mint'].includes(o.dataset.o) ? v + '%' : v + 'px';
+    o.textContent = ['text.size', 'text.kwSize', 'bg.dim', 'bg.speed', 'bg.mint'].includes(o.dataset.o) ? v + '%' : v + 'px';
   });
   document.querySelectorAll('#teSample button').forEach((b) => b.classList.toggle('on', +b.dataset.v === teSample));
   teStage.setTheme('preview', { ...teDraft, name: $('teName').value });
@@ -1764,6 +1774,7 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
   apply();
 }
 initQr({ api, cmd, toast, getService: () => service, openService });
+initWidgets({ cmd, toast, esc, socket });
 initHelp();
 
 // Barra de cima sempre inteira: se não couber, vai escondendo os textos (ícones continuam, com dica ao passar o mouse)

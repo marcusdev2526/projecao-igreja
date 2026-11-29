@@ -1,0 +1,132 @@
+// Avisos › Cronômetro e Sorteio: janelas do operador que mandam o estado para o telão
+import { fmtTime, timerValue, parseNames } from '/shared/widgets.js';
+
+export function initWidgets({ cmd, toast, esc, socket }) {
+  const $ = (id) => document.getElementById(id);
+  let live = null, skew = 0;
+  const wNow = () => Date.now() + skew;
+  const liveW = (type) => (live?.kind === 'widget' && live.slide?.widget?.type === type ? live.slide.widget : null);
+  socket.on('state', (s) => { live = s; if (s.now) skew = s.now - Date.now(); paintTimer(); });
+
+  // ---------------- Cronômetro ----------------
+  let mode = 'down';
+  const total = () => (Math.max(0, +$('tmMin').value || 0) * 60 + Math.max(0, Math.min(59, +$('tmSec').value || 0))) * 1000;
+  $('tmMode').onclick = (e) => {
+    const b = e.target.closest('[data-m]');
+    if (!b) return;
+    mode = b.dataset.m;
+    $('tmMode').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    $('tmTimeRow').hidden = $('tmEndRow').hidden = mode === 'up';
+    if (mode === 'up' && $('tmTitle').value === 'O culto começa em') $('tmTitle').value = 'Tempo';
+    if (mode === 'down' && $('tmTitle').value === 'Tempo') $('tmTitle').value = 'O culto começa em';
+  };
+  $('tmPresets').onclick = (e) => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    $('tmMin').value = Math.floor(b.dataset.s / 60);
+    $('tmSec').value = b.dataset.s % 60;
+  };
+  const sendTimer = (w, update) => cmd({ type: 'widget', update, widget: { type: 'timer', title: $('tmTitle').value.trim(), endText: $('tmEnd').value.trim(), mode, ...w } });
+  $('tmShow').onclick = () => {
+    if (mode === 'down' && !total()) return toast('Escolha quanto tempo');
+    sendTimer({ running: true, remaining: total(), elapsed: 0 }, false);
+  };
+  $('tmPause').onclick = () => {
+    const w = liveW('timer');
+    if (!w) return;
+    const v = timerValue(w, wNow());
+    sendTimer(w.mode === 'up' ? { mode: 'up', running: !w.running, elapsed: v } : { mode: 'down', running: !w.running, remaining: v }, true);
+  };
+  const shift = (ms) => {
+    const w = liveW('timer');
+    if (!w) return;
+    const v = timerValue(w, wNow());
+    sendTimer(w.mode === 'up' ? { mode: 'up', running: w.running, elapsed: Math.max(0, v + ms) } : { mode: 'down', running: w.running || v + ms > 0, remaining: Math.max(0, v + ms) }, true);
+  };
+  $('tmPlus').onclick = () => shift(60000);
+  $('tmMinus').onclick = () => shift(-60000);
+  $('tmReset').onclick = () => { const w = liveW('timer'); if (w) sendTimer(w.mode === 'up' ? { mode: 'up', running: false, elapsed: 0 } : { mode: 'down', running: false, remaining: total() }, true); };
+  function paintTimer() {
+    const w = liveW('timer');
+    ['tmPause', 'tmPlus', 'tmMinus', 'tmReset'].forEach((id) => ($(id).disabled = !w));
+    $('tmPause').textContent = w && !w.running ? 'Continuar' : 'Pausar';
+    $('tmShow').textContent = w ? 'Recomeçar do início' : 'Mostrar e iniciar';
+    if (!w) { $('tmLiveClock').textContent = '--:--'; $('tmLiveInfo').textContent = 'Ainda não está no telão'; }
+  }
+  (function tick() {
+    const w = liveW('timer');
+    if (w && $('timerDlg').open) {
+      const v = timerValue(w, wNow());
+      $('tmLiveClock').textContent = fmtTime(w.mode === 'down' ? v + 999 : v);
+      $('tmLiveInfo').textContent = w.mode === 'down' && v <= 0 ? 'Acabou — aparece a frase no telão' : w.running ? 'No telão, contando' : 'Pausado';
+    }
+    setTimeout(tick, 250);
+  })();
+  $('avTimerBtn').onclick = () => { paintTimer(); $('timerDlg').showModal(); };
+  $('tmClose').onclick = () => $('timerDlg').close();
+
+  // ---------------- Sorteio ----------------
+  const KEY = 'sorteio';
+  let st = { names: '', title: 'Sorteio', prize: '', winners: [] };
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  $('drNames').value = st.names;
+  $('drTitle').value = st.title;
+  $('drPrize').value = st.prize;
+  const pool = () => {
+    const all = parseNames($('drNames').value, { unique: $('drUnique').checked });
+    if (!$('drRemove').checked) return all;
+    const won = new Set(st.winners.map((w) => w.name.toLowerCase()));
+    return all.filter((n) => !won.has(n.toLowerCase()));
+  };
+  function paintDraw() {
+    const all = parseNames($('drNames').value, { unique: $('drUnique').checked });
+    const p = pool();
+    $('drCount').textContent = `${all.length} ${all.length === 1 ? 'nome' : 'nomes'}${p.length !== all.length ? ` · ${p.length} ainda concorrendo` : ''}`;
+    $('drHist').innerHTML = st.winners.length
+      ? `<div class="sub-h">Ganhadores <a href="#" class="link" id="drClear">limpar</a></div>` + st.winners.map((w, i) => `<div><b>${i + 1}º</b> ${esc(w.name)}${w.prize ? ` <span class="muted">· ${esc(w.prize)}</span>` : ''}</div>`).join('')
+      : '';
+    $('drClear')?.addEventListener('click', (e) => { e.preventDefault(); st.winners = []; save(); paintDraw(); $('drWinName').textContent = '—'; });
+  }
+  ['drNames', 'drTitle', 'drPrize'].forEach((id) => $(id).addEventListener('input', () => { st.names = $('drNames').value; st.title = $('drTitle').value; st.prize = $('drPrize').value; save(); paintDraw(); }));
+  ['drUnique', 'drRemove'].forEach((id) => $(id).addEventListener('change', paintDraw));
+  // amostra de nomes para a roleta (o telão não precisa da lista inteira)
+  const sample = (list, n = 60) => {
+    if (list.length <= n) return list.slice();
+    const out = new Set();
+    while (out.size < n) out.add(list[rnd(list.length)]);
+    return [...out];
+  };
+  const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  const base = () => ({ type: 'draw', title: $('drTitle').value.trim() || 'Sorteio', prize: $('drPrize').value.trim(), past: st.winners.map((w) => w.name) });
+  $('drShow').onclick = () => {
+    const p = pool();
+    if (!p.length) return toast('Cole os nomes dos participantes');
+    cmd({ type: 'widget', widget: { ...base(), phase: 'ready', count: p.length } });
+  };
+  let busy = false;
+  $('drGo').onclick = () => {
+    if (busy) return;
+    const p = pool();
+    if (p.length < 1) return toast(st.winners.length ? 'Todos já ganharam. Desmarque “Quem ganhar sai da lista” ou limpe os ganhadores.' : 'Cole os nomes dos participantes');
+    const winner = p[rnd(p.length)]; // sorteio justo (gerador criptográfico do navegador)
+    const names = sample(p.length > 1 ? p.filter((n) => n !== winner) : p);
+    names.push(winner);
+    const dur = +$('drDur').value || 7000;
+    cmd({ type: 'widget', widget: { ...base(), phase: 'spin', count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
+    busy = true;
+    $('drGo').disabled = true;
+    $('drWinName').textContent = 'Sorteando…';
+    setTimeout(() => {
+      busy = false;
+      $('drGo').disabled = false;
+      $('drGo').textContent = 'Sortear de novo';
+      $('drWinName').textContent = winner;
+      st.winners.push({ name: winner, prize: $('drPrize').value.trim() });
+      save();
+      paintDraw();
+    }, dur + 300);
+  };
+  $('avDrawBtn').onclick = () => { paintDraw(); $('drawDlg').showModal(); setTimeout(() => (!$('drNames').value ? $('drNames') : $('drGo')).focus(), 50); };
+  $('drClose').onclick = () => $('drawDlg').close();
+}
