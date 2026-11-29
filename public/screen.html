@@ -32,7 +32,8 @@
 <script type="module">
   import { createStage, slideHTML, logoHTML, waitingHTML, tickWaiting, baseHTML, fit } from '/shared/render.js';
   import { themeById } from '/shared/themes.js';
-  import { tickWidgets } from '/shared/widgets.js';
+  import { tickWidgets, INTRO, INTRO_LOGO } from '/shared/widgets.js';
+  import { playDrawSound, stopDrawSound } from '/shared/drawsound.js';
   const embedded = new URLSearchParams(location.search).has('embed');
   // ?real = mostra o que está preparado (ignora o congelamento) — usado no monitor "Preparado" do painel
   const realView = new URLSearchParams(location.search).has('real');
@@ -59,6 +60,7 @@
     render(s0);
     if (!embedded) { clearTimeout(saveT); saveT = setTimeout(() => { try { sessionStorage.setItem(SAVE, JSON.stringify({ at: Date.now(), s: s0 })); } catch {} }, 300); }
   });
+  let lastSpin = 0;
   let skew = 0; // diferença entre o relógio do servidor e o desta tela
   (function loop() { tickWidgets(stage.el, Date.now() + skew); requestAnimationFrame(loop); })();
   function render(s0) {
@@ -76,6 +78,16 @@
       requestAnimationFrame(() => stage.el.querySelectorAll('.content-layer').forEach(fit));
     }
     showGrid(!!s.testGrid && !realView, safe);
+    // som do sorteio: só no telão de verdade (as prévias do painel ficam mudas)
+    const dw = s.slide?.kind === 'widget' && s.slide.widget?.type === 'draw' ? s.slide.widget : null;
+    if (!embedded && !realView) {
+      if (dw?.phase === 'spin' && dw.sound !== false && dw.startedAt !== lastSpin) {
+        lastSpin = dw.startedAt;
+        const startIn = dw.startedAt - (Date.now() + skew);
+        const total = (dw.intro ? INTRO : 0) + dw.dur;
+        if (startIn > -total) playDrawSound({ startIn, intro: !!dw.intro, introLogo: INTRO_LOGO, introTotal: INTRO, dur: dw.dur });
+      } else if (!dw || dw.phase !== 'spin') { if (lastSpin) stopDrawSound(); lastSpin = 0; }
+    }
     // fundo reage ao refrão
     stage.el.classList.toggle('is-chorus', !s.showBase && !s.clear && s.slide?.type === 'refrao');
     // "Sem letra" em tema que pede logo (ADPC, ou tema próprio com a opção marcada): mostra a logo como na entrada
@@ -113,7 +125,7 @@
       if (!mark || !layer) return;
       const top = mark.getBoundingClientRect().top;
       let bottom = 0;
-      layer.querySelectorAll('.ln, .secondary, .verse, .primary, p, li').forEach((el) => { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
+      layer.querySelectorAll('.ln, .secondary, .verse, .primary, p, li, .wg-title, .wg-prize, .wg-clock, .wg-name, .wg-sub, .wg-past').forEach((el) => { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom); });
       if (!bottom) { const r = (layer.firstElementChild || layer).getBoundingClientRect(); bottom = r.bottom; }
       const gap = 24 * (stage.el.getBoundingClientRect().height / 1080);
       stage.el.classList.toggle('mark-hide', bottom > top - gap);

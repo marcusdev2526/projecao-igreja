@@ -408,7 +408,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     while (names.length < Math.min(60, others.length)) { const n = others[crypto.randomInt(others.length)]; if (!names.includes(n)) names.push(n); }
     names.push(winner);
     const dur = Math.max(3000, Math.min(15000, +j.dur || 7000));
-    live.slides = [{ ...live.slides[0], widget: cleanWidget({ type: 'draw', phase: 'spin', intro: j.intro !== false, title: j.title || 'Sorteio', prize: j.prize || '', count: pool.length, names, winner, dur, spins: Math.round(dur / 55), seed: crypto.randomInt(1000), past: j.winners || [] }) }];
+    live.slides = [{ ...live.slides[0], widget: cleanWidget({ type: 'draw', phase: 'spin', intro: j.intro !== false, sound: j.sound !== false, title: j.title || 'Sorteio', prize: j.prize || '', count: pool.length, names, winner, dur, spins: Math.round(dur / 55), seed: crypto.randomInt(1000), past: j.winners || [] }) }];
     j.winners = [...(j.winners || []), winner];
     repo.updateItem(item.id, { text: JSON.stringify(j), title: item.title });
     io.emit('service-changed', { id: repo.itemServiceId(item.id), by: 'draw' });
@@ -426,7 +426,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     }
     if (w.type === 'draw') {
       const names = Array.isArray(w.names) ? w.names.slice(0, 80).map((x) => str(x, 80)) : [];
-      return { type: 'draw', intro: !!w.intro, logo: w.intro ? churchInfo().logo || '' : '', title: str(w.title), prize: str(w.prize), phase: ['ready', 'spin', 'done'].includes(w.phase) ? w.phase : 'ready', count: Math.max(0, Math.round(num(w.count))),
+      return { type: 'draw', intro: !!w.intro, sound: w.sound !== false, logo: w.intro ? churchInfo().logo || '' : '', title: str(w.title), prize: str(w.prize), phase: ['ready', 'spin', 'done'].includes(w.phase) ? w.phase : 'ready', count: Math.max(0, Math.round(num(w.count))),
         names, winner: str(w.winner, 80), past: Array.isArray(w.past) ? w.past.slice(-8).map((x) => str(x, 60)) : [],
         startedAt: now + 150, dur: Math.max(1500, Math.min(20000, num(w.dur) || 6000)), spins: Math.max(10, Math.min(400, Math.round(num(w.spins) || 60))), seed: Math.max(0, Math.round(num(w.seed))) };
     }

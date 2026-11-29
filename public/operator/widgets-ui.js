@@ -114,7 +114,7 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
     names.push(winner);
     const dur = +$('drDur').value || 7000;
     const intro = $('drIntro').checked;
-    cmd({ type: 'widget', widget: { ...base(), phase: 'spin', intro, count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
+    cmd({ type: 'widget', widget: { ...base(), phase: 'spin', intro, sound: $('drSound').checked, count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
     busy = true;
     $('drGo').disabled = true;
     $('drWinName').textContent = 'Sorteando…';
@@ -131,7 +131,7 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
   // Sorteio no culto: fica pronto na lista; no Início, ▶ Sortear faz a abertura, a roleta e mostra o ganhador
   let editId = null;
   const itemData = () => ({ title: $('drTitle').value.trim() || 'Sorteio', prize: $('drPrize').value.trim(), names: parseNames($('drNames').value, { unique: $('drUnique').checked }),
-    dur: +$('drDur').value || 7000, remove: $('drRemove').checked, intro: $('drIntro').checked });
+    dur: +$('drDur').value || 7000, remove: $('drRemove').checked, intro: $('drIntro').checked, sound: $('drSound').checked });
   $('drSvc').onclick = async () => {
     const svc = getService();
     if (!svc) return toast('Abra um culto primeiro');
@@ -160,6 +160,7 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
     $('drDur').value = String(j.dur || 7000);
     $('drRemove').checked = j.remove !== false;
     $('drIntro').checked = j.intro !== false;
+    $('drSound').checked = j.sound !== false;
     $('drSvc').textContent = 'Salvar no culto';
     paintDraw();
     $('drawDlg').showModal();

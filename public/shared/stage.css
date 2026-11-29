@@ -727,3 +727,6 @@
 .wg-reel { width: 88%; }
 .wg-name { overflow-wrap: normal; word-break: normal; text-wrap: balance; }
 .wg-name.long { font-size: 110px; } .wg-name.xlong { font-size: 80px; }
+/* logo pequena da igreja embaixo no sorteio/cronômetro (como nos louvores); some só durante a logo grande da abertura */
+.wg-past { bottom: 17%; }
+.stage:has(.content-layer:not(.leave) .wg-draw.p-logo) .mark { opacity: 0 !important; }
