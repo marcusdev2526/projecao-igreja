@@ -61,7 +61,7 @@ test('atualização: não oferece versão que falhou nos testes do GitHub', asyn
 
 test('atualização: programa em pasta só-leitura (Program Files) grava a versão nova em outra pasta', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-'));
-  const dataDir = path.join(root, 'data');
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dados-'));
   const outDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'out-')), 'codigo-novo');
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { a: '1' } }));
   const sha = 'abc123def456abc123def456abc123def456abcd';
