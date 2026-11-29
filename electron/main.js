@@ -171,34 +171,73 @@ function openPanel() {
 // Telão: tela cheia no outro monitor (projetor/TV); com um monitor só, abre como janela comum ao lado do painel
 function openTelao() {
   if (tel && !tel.isDestroyed()) { placeTelao(); tel.show(); if (!tel.isFullScreen()) tel.focus(); return; }
-  tel = new BrowserWindow({ width: 960, height: 540, show: false, title: 'Telão · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', webPreferences: { ...SAFE, backgroundThrottling: false } });
-  lock(tel);
-  tel.on('page-title-updated', (e) => e.preventDefault());
-  tel.on('closed', () => { tel = null; });
-  tel.webContents.on('context-menu', () => telaoMenu());
-  tel.once('ready-to-show', () => { placeTelao(true); tel.show(); if (panel) panel.focus(); });
+  // já nasce no monitor certo e em tela cheia (sem precisar mover depois)
+  const d = telaoDisplay();
+  const at = d ? { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, fullscreen: true } : { width: 960, height: 540 };
+  tel = new BrowserWindow({ ...at, show: false, title: 'Telão · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', webPreferences: { ...SAFE, backgroundThrottling: false } });
+  wireTelao();
+  tel.once('ready-to-show', () => { const w = tel; if (!d) placeTelao(true); w?.show(); if (panel) panel.focus(); });
   tel.loadURL(BASE + '/screen.html');
 }
-function telaoWindowed() {
-  if (!tel) return;
-  tel.setAlwaysOnTop(false);
-  tel.setFullScreen(false);
-  const wa = panelDisplay().workArea;
-  tel.setBounds({ x: wa.x + wa.width - 980, y: wa.y + wa.height - 580, width: 960, height: 540 });
-  panel?.show();
-  panel?.focus();
+// No Windows, sair da tela cheia demora um instante: mover a janela antes disso não funciona (ela ficava no mesmo
+// monitor). Por isso: sai da tela cheia → espera → leva para o outro monitor → entra em tela cheia → confere.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function leaveFull() {
+  if (!tel || !tel.isFullScreen()) return;
+  await new Promise((r) => { const t = setTimeout(r, 900); tel.once('leave-full-screen', () => { clearTimeout(t); r(); }); tel.setFullScreen(false); });
+  await wait(120);
 }
+let moving = Promise.resolve();
+const serial = (fn) => (moving = moving.then(fn, fn).catch(() => {}));
+function telaoWindowed() {
+  return serial(async () => {
+    if (!tel || tel.isDestroyed()) return;
+    tel.setAlwaysOnTop(false);
+    await leaveFull();
+    const wa = panelDisplay().workArea;
+    tel.setBounds({ x: wa.x + wa.width - 980, y: wa.y + wa.height - 580, width: 960, height: 540 });
+    panel?.show();
+    panel?.focus();
+  });
+}
+const onDisplay = (d) => tel && !tel.isDestroyed() && screen.getDisplayMatching(tel.getBounds()).id === d.id;
 function placeTelao(force = false) {
   if (!tel || tel.isDestroyed()) return;
   const d = telaoDisplay();
   if (!d) { if (tel.isFullScreen() || force) telaoWindowed(); return; }
-  tel.setAlwaysOnTop(false);
-  const cur = screen.getDisplayMatching(tel.getBounds());
-  if (!force && tel.isFullScreen() && cur.id === d.id) return; // já está certo: não mexe (evita piscar)
-  if (tel.isFullScreen()) tel.setFullScreen(false);
-  tel.setBounds(d.bounds);
-  tel.setFullScreen(true);
-  panel?.focus();
+  if (!force && tel.isFullScreen() && onDisplay(d)) return; // já está certo: não mexe (evita piscar)
+  return serial(async () => {
+    if (!tel || tel.isDestroyed()) return;
+    tel.setAlwaysOnTop(false);
+    await leaveFull();
+    // primeiro entra no monitor com uma janela menor (monitores com escala diferente, 100% e 125%), depois ocupa tudo
+    const b = d.workArea;
+    tel.setBounds({ x: b.x + 40, y: b.y + 40, width: Math.min(960, b.width - 80), height: Math.min(540, b.height - 80) });
+    await wait(150);
+    tel.setBounds(d.bounds);
+    await wait(80);
+    tel.setFullScreen(true);
+    await wait(700);
+    // não foi? recria a janela já no monitor certo (garantido)
+    if (!onDisplay(d)) recreateTelao(d);
+    panel?.focus();
+  });
+}
+function recreateTelao(d) {
+  const old = tel;
+  tel = null;
+  try { old?.destroy(); } catch {}
+  tel = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, fullscreen: true, show: false, title: 'Telão · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', webPreferences: { ...SAFE, backgroundThrottling: false } });
+  wireTelao();
+  tel.once('ready-to-show', () => { tel.show(); panel?.focus(); });
+  tel.loadURL(BASE + '/screen.html');
+}
+function wireTelao() {
+  const w = tel;
+  lock(w);
+  w.on('page-title-updated', (e) => e.preventDefault());
+  w.on('closed', () => { if (tel === w) tel = null; });
+  w.webContents.on('context-menu', () => telaoMenu());
 }
 // Botão direito em cima do telão: escolher o monitor, deixar em janela ou fechar
 function telaoMenu() {
