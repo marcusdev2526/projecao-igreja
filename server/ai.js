@@ -5,7 +5,17 @@ import { sameWords } from '../public/shared/enhance.js';
 
 export const DEFAULT_MODEL = 'claude-haiku-5-5';
 
-export async function askClaude({ apiKey, model = DEFAULT_MODEL, system, prompt, maxTokens = 4000, fetchImpl = fetch }) {
+export async function askClaude(opts) {
+  try {
+    return await askClaudeOnce(opts);
+  } catch (e) {
+    // modelo antigo/errado salvo nas Configurações: tenta o modelo padrão; IA sobrecarregada: tenta de novo uma vez
+    if (e.retryModel && opts.model && opts.model !== DEFAULT_MODEL) return askClaudeOnce({ ...opts, model: DEFAULT_MODEL });
+    if (e.retry) { await new Promise((r) => setTimeout(r, 2500)); return askClaudeOnce(opts); }
+    throw e;
+  }
+}
+async function askClaudeOnce({ apiKey, model = DEFAULT_MODEL, system, prompt, maxTokens = 4000, fetchImpl = fetch }) {
   if (!apiKey) throw new Error('Cadastre a chave da IA em Configurações');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60_000);
@@ -20,7 +30,11 @@ export async function askClaude({ apiKey, model = DEFAULT_MODEL, system, prompt,
     if (!r.ok) {
       const msg = data?.error?.message || r.statusText;
       if (r.status === 401) throw new Error('Chave da IA inválida. Confira em Configurações.');
-      throw new Error('IA: ' + msg);
+      if (r.status === 402 || /credit|billing|balance/i.test(msg)) throw new Error('A conta da IA está sem crédito (console.anthropic.com › Billing).');
+      const err = new Error('IA: ' + msg);
+      if (r.status === 404 || /model/i.test(msg)) err.retryModel = true;
+      if (r.status === 429 || r.status >= 500) err.retry = true;
+      throw err;
     }
     return (data.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
   } catch (e) {
@@ -34,21 +48,60 @@ export async function askClaude({ apiKey, model = DEFAULT_MODEL, system, prompt,
 
 // Pega o primeiro array JSON da resposta
 function jsonArray(text) {
-  const m = text.match(/\[[\s\S]*\]/);
+  const m = String(text || '').replace(/```(?:json)?/g, '').match(/\[[\s\S]*\]/);
   if (!m) throw new Error('Resposta da IA em formato inesperado');
-  return JSON.parse(m[0]);
+  try { return JSON.parse(m[0]); } catch { throw new Error('Resposta da IA em formato inesperado (JSON)'); }
 }
 
-// Traduz linhas de louvor, mantendo a mesma quantidade de linhas
-export async function translateLines(lines, { apiKey, model, fetchImpl, title = '', target = 'inglês' }) {
+// Tradução gratuita (MyMemory) — usada sem chave da IA ou quando a IA falha. Linha por linha, 4 por vez.
+export async function freeTranslate(lines, { fetchImpl = fetch, from = 'pt-BR', to = 'en-GB' } = {}) {
+  const out = new Array(lines.length);
+  let i = 0, fails = 0;
+  const one = async (k) => {
+    const q = String(lines[k] || '').replace(/[*_^~]/g, '').trim();
+    if (!q) { out[k] = ''; return; }
+    const r = await fetchImpl(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q.slice(0, 450))}&langpair=${from}|${to}`, { headers: { 'user-agent': 'ProjecaoADPC/2' } });
+    const j = await r.json().catch(() => ({}));
+    const t = String(j?.responseData?.translatedText || '').trim();
+    if (!r.ok || !t || /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID/i.test(t) || j.responseStatus === 429) { fails++; out[k] = ''; return; }
+    out[k] = t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  };
+  const worker = async () => { while (i < lines.length) { const k = i++; try { await one(k); } catch { fails++; out[k] = ''; } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (fails && fails >= lines.length / 2) throw new Error('O tradutor gratuito não respondeu (sem internet ou limite do dia). Cadastre a chave da IA em Configurações para traduzir sem limite.');
+  return out;
+}
+
+// Traduz linhas de louvor, mantendo a mesma quantidade de linhas.
+// Com a chave da IA: Claude (melhor, cantável). Sem chave ou se a IA falhar: tradutor gratuito.
+export async function translateLines(lines, opts) {
   if (!lines.length) return [];
+  if (!opts.apiKey) return freeTranslate(lines, { fetchImpl: opts.fetchImpl });
+  try {
+    return await translateAI(lines, opts);
+  } catch (e) {
+    if (/inválida|crédito/i.test(e.message)) throw e; // problema da conta: avisa em vez de esconder
+    try { return await freeTranslate(lines, { fetchImpl: opts.fetchImpl }); } catch { throw e; }
+  }
+}
+async function translateAI(lines, { apiKey, model, fetchImpl, title = '', target = 'inglês' }) {
   const system = `Você traduz letras de louvores cristãos para projeção bilíngue no culto. Traduza para ${target}, linha por linha, de forma natural e cantável, fiel ao sentido bíblico. Responda SOMENTE com um array JSON de strings, com exatamente uma tradução para cada linha recebida, na mesma ordem. Não inclua as marcações *, _, ^ ou ~.`;
   const out = [];
   for (let i = 0; i < lines.length; i += 80) {
     const part = lines.slice(i, i + 80).map((l) => l.replace(/[*_^~]/g, ''));
     const prompt = `Louvor: ${title || 'sem título'}\nLinhas (${part.length}):\n${JSON.stringify(part, null, 0)}`;
-    const arr = jsonArray(await askClaude({ apiKey, model, fetchImpl, system, prompt }));
-    if (!Array.isArray(arr) || arr.length !== part.length) throw new Error('A IA devolveu uma quantidade diferente de linhas. Tente de novo.');
+    let arr = null;
+    try { arr = jsonArray(await askClaude({ apiKey, model, fetchImpl, system, prompt })); } catch (e) { if (!/formato|JSON/i.test(e.message)) throw e; }
+    if (!Array.isArray(arr) || arr.length !== part.length) {
+      // veio com linhas a mais/a menos: traduz em pedaços pequenos (quase sempre resolve)
+      arr = [];
+      for (let j = 0; j < part.length; j += 8) {
+        const sub = part.slice(j, j + 8);
+        const a2 = jsonArray(await askClaude({ apiKey, model, fetchImpl, system, prompt: `Louvor: ${title || 'sem título'}\nLinhas (${sub.length}):\n${JSON.stringify(sub)}` }));
+        if (!Array.isArray(a2) || a2.length !== sub.length) throw new Error('A IA devolveu uma quantidade diferente de linhas. Tente de novo.');
+        arr.push(...a2);
+      }
+    }
     out.push(...arr.map((s) => String(s ?? '').trim()));
   }
   return out;

@@ -1132,9 +1132,8 @@ $('edTr').onclick = async () => {
   const src = $('edSource').value;
   const miss = missingTranslations(src);
   if (!miss.length) return toast('Todas as linhas já têm tradução');
-  if (!aiState.hasKey) { toast('Para traduzir, cadastre a chave da IA em Configurações (ícone de engrenagem no topo)'); return openSettings(); }
   $('edTr').disabled = true;
-  toast(`Traduzindo ${miss.length} linha(s)…`);
+  toast(`Traduzindo ${miss.length} linha(s)${aiState.hasKey ? ' com a IA' : ' (tradutor gratuito; com a chave da IA fica melhor)'}…`);
   try {
     const { lines } = await api('/api/ai/translate', { method: 'POST', body: { lines: miss.map((m) => m.text), title: edTitleNow() } });
     edSet(setEnStatus(insertTranslations(src, new Map(miss.map((m, k) => [m.i, lines[k]]))), 'automático'), 'Tradução sugerida inserida. Revise antes de salvar; ↶ desfaz.');

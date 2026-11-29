@@ -79,3 +79,21 @@ test('importar de site de cifra (<pre>, rótulos com acordes, invisíveis, subli
   assert.equal(p.sections[0].lines[0].chords, 'Am7');
   assert.equal(p.sections[1].lines[1].pt, 'Ninguém como Deus');
 });
+
+test('tradução: sem chave usa o tradutor gratuito; modelo inválido cai no padrão; contagem errada tenta em pedaços', async () => {
+  const { translateLines: tr, DEFAULT_MODEL } = await import('../server/ai.js');
+  const free = async (url) => ({ ok: true, json: async () => ({ responseData: { translatedText: 'EN:' + decodeURIComponent(url.match(/q=([^&]+)/)[1]) }, responseStatus: 200 }) });
+  assert.deepEqual(await tr(['Sem você', '*Graça*'], { apiKey: '', fetchImpl: free }), ['EN:Sem você', 'EN:Graça']);
+  const models = [];
+  const ai = async (url, o) => {
+    const body = JSON.parse(o.body);
+    models.push(body.model);
+    if (body.model === 'claude-velho') return { ok: false, status: 404, json: async () => ({ error: { message: 'model: claude-velho not found' } }), statusText: 'nf' };
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text: '```json\n["Without you","Grace"]\n```' }] }) };
+  };
+  assert.deepEqual(await tr(['Sem você', 'Graça'], { apiKey: 'k', model: 'claude-velho', fetchImpl: ai }), ['Without you', 'Grace']);
+  assert.deepEqual(models, ['claude-velho', DEFAULT_MODEL]);
+  // IA sem crédito: avisa (não esconde com o gratuito)
+  const broke = async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'Your credit balance is too low' } }) });
+  await assert.rejects(tr(['a'], { apiKey: 'k', fetchImpl: broke }), /sem crédito/);
+});

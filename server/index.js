@@ -914,6 +914,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   let enBusy = false;
   const emitEn = () => io.emit('en-queue', [...enQueue]);
   function queueEnglish(ids) {
+    // sozinho só com a chave da IA (o tradutor gratuito tem limite por dia: fica para o botão Traduzir)
     if (live.mode === 'pt' || !aiConf().apiKey) return;
     let added = false;
     for (const id of ids) {
