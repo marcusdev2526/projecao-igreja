@@ -1398,7 +1398,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       },
     }),
     fileFilter: (req, f, cb) => cb(null, !!MEDIA_EXT[(f.originalname.split('.').pop() || '').toLowerCase()]),
-    limits: { fileSize: 1024 * 1024 * 1024 },
+    limits: { fileSize: 200 * 1024 ** 3 },
   });
   // nomes amigáveis dados pelo operador (o arquivo continua com o nome original)
   const mediaTitles = () => { try { return JSON.parse(repo.getSetting('media_titles', '{}')); } catch { return {}; } };
@@ -1460,7 +1460,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   // ---------------- Apresentações e envio de arquivos (operador e celular do pregador) ----------------
   const fixName = (n) => Buffer.from(n, 'latin1').toString('utf8');
   const baseName = (n) => fixName(n).replace(/\.(mp4|webm|mov|m4v|jpe?g|png|webp|gif|mp3|wav|m4a|aac|ogg|oga|opus|flac|pptx?|ppsx?|pps|odp|key|pdf)$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Arquivo';
-  const tmpUpload = multer({ dest: tmpDir, limits: { fileSize: 2048 * 1024 * 1024 } });
+  const tmpUpload = multer({ dest: tmpDir, limits: { fileSize: 200 * 1024 ** 3 } });
   const PRES_EXT = /\.(pptx?|ppsx?|pps|odp|key)$/i;
   function addToService(sid, item) {
     sid = +sid;
@@ -1519,6 +1519,37 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     ok(res, { deck: d, itemId });
   }));
   // Envio geral: vídeo, imagem, áudio e PowerPoint. Entra direto no culto, se vier service_id.
+  // Vídeo grande (1 GB, 10 GB, 50 GB…) escolhido NESTE computador: não copia pela rede.
+  // Cria um "atalho" do arquivo na pasta de mídia (mesmo disco: instantâneo e sem ocupar espaço a mais);
+  // em outro disco (pen drive, HD externo) copia direto pelo Windows, bem mais rápido que enviar.
+  app.post('/api/media/link', wrap(async (req, res) => {
+    const ip = String(req.socket.remoteAddress || '');
+    if (!/^(::1|127\.|::ffff:127\.)/.test(ip)) return res.status(403).json({ error: 'Só neste computador' });
+    const author = String(req.body.author || '').trim().slice(0, 60);
+    const results = [];
+    for (const src of (req.body.paths || []).slice(0, 50)) {
+      const orig = path.basename(String(src || ''));
+      try {
+        const st = fs.statSync(src);
+        const ext = extOf(orig, '');
+        if (!st.isFile() || !MEDIA_EXT[ext]) throw new Error('Formato não aceito');
+        const safe = orig.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').slice(0, 40) || 'midia';
+        const name = `${safe}-${Date.now().toString(36)}.${ext}`;
+        const dest = path.join(mediaDir, name);
+        let how = 'atalho';
+        try { fs.linkSync(src, dest); } catch { how = 'copia'; await fs.promises.copyFile(src, dest); }
+        const type = MEDIA_EXT[ext];
+        const title = baseName(orig) + (author ? ' · ' + author : '');
+        const it = { kind: 'media', title, text: JSON.stringify({ type, url: '/media/' + encodeURIComponent(name), name: title, after: type === 'video' ? 'tema' : 'stop' }) };
+        const itemId = addToService(req.body.service_id, it);
+        results.push({ name: orig, ok: true, kind: 'media', type, itemId, url: '/media/' + encodeURIComponent(name), title, how });
+      } catch (e) {
+        results.push({ name: orig, ok: false, error: e.code === 'ENOENT' ? 'Arquivo não encontrado' : e.message });
+      }
+    }
+    io.emit('library');
+    ok(res, { results });
+  }));
   app.post('/api/upload', tmpUpload.array('files', 50), wrap(async (req, res) => {
     const author = String(req.body.author || '').trim().slice(0, 60);
     const results = [];

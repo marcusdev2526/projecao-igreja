@@ -1,6 +1,8 @@
 // Ponte mínima entre o painel e o aplicativo: só para escolher o monitor do telão.
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('projApp', {
   telaoInfo: () => ipcRenderer.invoke('telao:info'),
   setTelao: (target) => ipcRenderer.invoke('telao:set', String(target)),
+  // caminho do arquivo no computador (vídeo grande entra sem ser copiado pela rede)
+  pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
 });

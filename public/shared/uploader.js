@@ -85,6 +85,20 @@ export async function sendFiles(files, { serviceId = '', author = '', status = (
       results.push({ name: 'imagens', ok: false, error: e.message });
     }
   }
+  // No aplicativo do Windows: arquivo de mídia grande vem direto da pasta (sem enviar pela rede)
+  const MEDIA_RE = /\.(mp4|webm|mov|m4v|mp3|wav|m4a|aac|ogg|oga|opus|flac)$/i;
+  const pathOf = (f) => { try { return window.projApp?.pathOf?.(f) || ''; } catch { return ''; } };
+  const big = window.projApp?.pathOf ? rest.filter((f) => f.size > 150 * 1024 * 1024 && MEDIA_RE.test(f.name) && pathOf(f)) : [];
+  if (big.length) {
+    status(`Preparando ${big.length > 1 ? big.length + ' arquivos grandes' : big[0].name}… (sem copiar pela rede)`, 0.2);
+    try {
+      const r = await fetch('/api/media/link', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ paths: big.map(pathOf), service_id: serviceId, author }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'erro');
+      results.push(...(j.results || []));
+      rest.splice(0, rest.length, ...rest.filter((f) => !big.includes(f)));
+    } catch { /* se não der, envia do jeito normal */ }
+  }
   if (rest.length) {
     const fd = new FormData();
     fd.append('author', author);

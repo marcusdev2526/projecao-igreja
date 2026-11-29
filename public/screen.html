@@ -12,6 +12,7 @@
   body.embedded #hint { display: none; }
   #sndUnlock { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 50; padding: 10px 18px; border-radius: 10px; background: rgba(20, 24, 32, .92); color: #fff; font: 15px Inter, system-ui, sans-serif; border: 1px solid rgba(255,255,255,.2); cursor: pointer; }
   #sndUnlock[hidden] { display: none; }
+  .v-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
 </style>
 </head>
 <body>
@@ -94,6 +95,39 @@
   try { isFrameLive = embedded && window.frameElement?.id === 'livePreview'; } catch {}
   let screensOpen = 1;
   const isMaster = () => !embedded || (isFrameLive && screensOpen === 0);
+  const IS_APP = /Electron/i.test(navigator.userAgent);
+  // Prévias do painel com o telão aberto: NÃO tocam o vídeo junto (vídeo 4K decodificado 3 vezes ao mesmo tempo
+  // travava tudo). Mostram um quadro parado do vídeo; quem toca, com som e qualidade original, é só o telão.
+  function stillify(el) {
+    if (!el || el._still) return;
+    el._still = true;
+    el.pause();
+    el.muted = true;
+    el.autoplay = false;
+    const grab = () => {
+      if (!el._still || !el.isConnected) return;
+      try {
+        const c = document.createElement('canvas');
+        const w = 640;
+        c.width = w;
+        c.height = Math.round((w * (el.videoHeight || 9)) / (el.videoWidth || 16)) || 360;
+        c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+        c.className = 'v-still';
+        el.parentNode?.querySelector('.v-still')?.remove();
+        el.insertAdjacentElement('afterend', c);
+      } catch {}
+      el._src = el.getAttribute('src');
+      el.removeAttribute('src');
+      el.load(); // libera o decodificador e a conexão
+    };
+    if (el.readyState >= 2) grab(); else el.addEventListener('loadeddata', grab, { once: true });
+  }
+  function unstill(el) {
+    if (!el?._still) return;
+    el._still = false;
+    el.parentNode?.querySelector('.v-still')?.remove();
+    if (el._src && !el.getAttribute('src')) { el.src = el._src; el.load(); }
+  }
   socket.on('screens', (n) => {
     const was = isMaster();
     screensOpen = n;
@@ -137,6 +171,8 @@
     if (p.type === 'video' && !aud.paused) fadeOut(aud);
     pState = { ...p, el };
     if (!el) return;
+    if (p.type === 'video' && embedded && !isMaster()) { stillify(el); return; }
+    unstill(el);
     el.muted = !isMaster();
     el.volume = p.volume ?? 1;
     el.playbackRate = p.rate || 1;
@@ -154,7 +190,14 @@
     }
     if (p.status === 'playing') {
       cancelFade(el);
-      el.play().catch(() => { if (isMaster()) { el.muted = true; el.play().catch(() => {}); unlock.hidden = embedded; socket.emit('player-blocked'); } });
+      el.play().catch((err) => {
+        // só é "bloqueio de som" quando o navegador recusa tocar com som; no aplicativo do Windows isso não existe
+        if (err?.name !== 'NotAllowedError') { el.addEventListener('canplay', () => { if (pState?.el === el && pState.status === 'playing') el.play().catch(() => {}); }, { once: true }); return; }
+        if (!isMaster()) return;
+        el.muted = true;
+        el.play().catch(() => {});
+        if (!IS_APP) { unlock.hidden = embedded; socket.emit('player-blocked'); }
+      });
     } else if (p.status === 'stopped' && p.type === 'audio') { if (!el.paused) fadeOut(el); }
     else { el.pause(); if (p.type === 'video' && el.currentTime === 0 && el.readyState < 2) el.addEventListener('loadeddata', () => { try { el.currentTime = 0.05; } catch {} }, { once: true }); }
     if (isMaster() && !el._wired) {
