@@ -911,7 +911,11 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       p.seq++;
       if (p.after === 'next' && live.kind === 'seq' && p.itemId === live.itemId) return handleCmd({ type: 'next' });
       if (p.after === 'next' && p.itemId && p.itemId === live.itemId) return nextItem(1) ?? broadcast();
-      if (p.after === 'tema' && live.kind === 'media' && p.type === 'video') { if (live.base) live.showBase = true; else live.clear = true; }
+      // vídeo acabou: vai direto para o cartaz fixo (como apertar Esc); sem cartaz, fica a logo da igreja — nunca a tela vazia
+      if (p.after === 'tema' && p.type === 'video' && (live.kind === 'media' || live.kind === 'seq')) {
+        if (live.base) { live.showBase = true; live.logo = false; } else live.logo = true;
+        live.waiting = false;
+      }
       broadcast();
     }));
     socket.on('cmd', guard((c) => {
