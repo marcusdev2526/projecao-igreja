@@ -37,7 +37,10 @@ export function initOrganize(ctx) {
     $('tmClock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     if (!s) return;
     const t = s.timing || {};
-    $('tmSvc').textContent = t.serviceStart ? 'Culto ' + fmt(Date.now() - t.serviceStart) : 'Culto não iniciado';
+    // antes: botão "Iniciar culto" · durante: o tempo do culto (clique para encerrar)
+    $('tmGo').classList.toggle('on', !!t.serviceStart);
+    $('tmSvc').textContent = t.serviceStart ? fmt(Date.now() - t.serviceStart) : 'Iniciar culto';
+    $('tmGo').title = t.serviceStart ? 'Tempo de culto · clique para encerrar' : 'Começa a contar o tempo do culto (e de cada bloco)';
     const b = s.block;
     $('tmBlock').hidden = !b || !t.blockStart;
     if (b && t.blockStart) {
@@ -55,7 +58,10 @@ export function initOrganize(ctx) {
   $('lnPrev').onclick = () => cmd({ type: 'prev' });
   $('lnNext').onclick = () => cmd({ type: 'next' });
   $('lnChips').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) cmd({ type: 'screen-goto', index: +b.dataset.i }); };
-  $('tmReset').onclick = () => { if (confirm('Zerar o cronômetro do culto?')) cmd({ type: 'timer', action: 'reset' }); };
+  $('tmGo').onclick = () => {
+    if (!getLive()?.timing?.serviceStart) { cmd({ type: 'timer', action: 'start' }); return toast('Culto iniciado · o tempo está contando'); }
+    if (confirm('Encerrar o culto? O tempo volta a zero.')) cmd({ type: 'timer', action: 'reset' });
+  };
   socket.on('state', (s) => {
     $('logoBtn').classList.toggle('on', !!s.logo);
     $('waitBtn').classList.toggle('on', !!s.waiting);

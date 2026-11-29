@@ -275,7 +275,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const svc = repo.getService(live.serviceId);
     if (!svc) return;
     const now = Date.now();
-    if (!live.timing.serviceStart) live.timing.serviceStart = now;
+    // o relógio do culto só começa quando o operador clica em "Iniciar culto"
     const b = blockOf(svc, itemId);
     const bid = b ? b.id : null;
     if (bid !== live.timing.blockId) { live.timing.blockId = bid; live.timing.blockStart = bid ? now : null; }
@@ -479,7 +479,6 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         if (item.kind === 'block') {
           // bloco: só marca o início dele no cronômetro
           if (live.timing.blockId !== item.id) { live.timing.blockId = item.id; live.timing.blockStart = Date.now(); }
-          if (!live.timing.serviceStart) live.timing.serviceStart = Date.now();
           break;
         }
         live.logo = false;

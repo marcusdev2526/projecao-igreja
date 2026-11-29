@@ -72,11 +72,11 @@ const TOURS = [
   { id: 'video', icon: '🎬', title: 'Vídeos, imagens e playback', desc: 'Enviar arquivos e controlar o vídeo', do: view('inicio'), steps: [
     { sel: '#srcTabs [data-src="midia"]', do: tab('midia'), click: true, t: 'Aba Mídia', d: 'Vídeos, imagens e playbacks da igreja.' },
     { sel: '#mediaList', do: tab('midia'), t: 'Envie arquivos', d: 'Arraste do computador, cole com Ctrl+V (WhatsApp, Telegram) ou use “Procurar na pasta”. Aceita MP4, MOV, WEBM, imagens e áudio MP3, M4A, WAV.' },
-    { sel: '#mediaList .mrow', do: tab('midia'), t: 'Mostrar no telão', d: 'Arraste para a prévia do telão, ou clique no ▶ do arquivo.' },
-    { sel: '#mediaList .mrow', do: tab('midia'), t: 'Cortar vídeo ou playback', d: 'Passe o mouse no arquivo e clique na tesoura: marque o início e o fim (ou arraste as alças). O original não muda; no telão ele começa e para nos pontos marcados. Funciona sem internet.' },
+    { el: () => find('#mediaList .mrow') || find('#mediaList'), do: tab('midia'), t: 'Mostrar no telão', d: 'Arraste para a prévia do telão, ou clique no ▶ do arquivo.' },
+    { el: () => find('#mediaList .mrow') || find('#mediaList'), do: tab('midia'), t: 'Cortar vídeo ou playback', d: 'Passe o mouse no arquivo e clique na tesoura: marque o início e o fim (ou arraste as alças). O original não muda; no telão ele começa e para nos pontos marcados. Funciona sem internet.' },
     { sel: '#mediaSelBtn', do: tab('midia'), t: 'Em lote', d: 'Marque vários arquivos na ordem e crie uma sequência para passar com →.' },
     { sel: '#mediaFiltBtn', do: tab('midia'), t: 'Filtro', d: 'Separe por categoria, data ou origem (WhatsApp, gravações…).' },
-    { sel: '#playerBar', t: 'Player', d: 'Com vídeo no telão aparece aqui: play/pausa, linha do tempo, volume e o que fazer ao terminar.' },
+    { el: () => find('#playerBar') || find('#livePreview') || find('.pv-frame'), t: 'Player', d: 'Quando um vídeo ou playback está no telão, aparece aqui embaixo da prévia: play/pausa, linha do tempo, volume e o que fazer ao terminar.' },
   ], after: tab('louvores') },
   { id: 'celular', icon: '📱', title: 'Controlar pelo celular', desc: 'Passar slides de qualquer lugar da igreja', steps: [
     { sel: '#phoneBtn', click: true, t: 'Botão do celular', d: 'Vamos abrir o QR code.', after: openDlg('phone', '#phoneBtn') },
@@ -282,6 +282,7 @@ const WHAT = [
   ['#addTextBtn', 'Aviso', 'Texto livre que entra no culto.'],
   ['#prepGo', 'Jogar no telão', 'Solta o que foi preparado (Enter). Vídeo e playback já tocam.'],
   ['#prepPreview', 'Preparado', 'O que você está preparando com o telão congelado.'],
+  ['#tmGo', 'Iniciar culto', 'Começa a contar o tempo do culto e de cada bloco. Durante o culto mostra o tempo; clique para encerrar.'],
   ['#helpBtn', 'Ajuda', 'Passo a passo animado de cada parte do sistema (F1).'],
   ['.col-title', 'Projeção', 'A ordem do culto.'],
   ['#newServiceBtn', '+ Culto', 'Cria um culto novo (do zero ou de um modelo).'],

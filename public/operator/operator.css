@@ -1768,3 +1768,13 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .qrm-form input, .qrm-form select { width: 100%; min-width: 0; box-sizing: border-box; }
 .qrm-2 > label { min-width: 0; }
 .qrm-form .search { margin: 0; height: 36px; }
+/* Iniciar culto / tempo de culto */
+.tm-go { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(62, 207, 142, .55); background: rgba(62, 207, 142, .12); color: #3ecf8e; font: 600 12.5px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-go i { width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+.tm-go:hover { background: rgba(62, 207, 142, .2); }
+.tm-go.on { border-color: var(--ds-border); background: transparent; color: var(--text); }
+.tm-go.on i { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #ff5d5d; animation: tm-rec 1.6s ease-in-out infinite; }
+.tm-go.on:hover { border-color: #ff6b6b; color: #ff8a8a; }
+.tm-go.on:hover span::before { content: 'Encerrar · '; }
+@keyframes tm-rec { 50% { opacity: .35; } }
+body.light .tm-go.on { background: #fff; }
