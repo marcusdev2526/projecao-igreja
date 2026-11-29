@@ -92,7 +92,7 @@
     stage.el.classList.toggle('is-chorus', !s.showBase && !s.clear && s.slide?.type === 'refrao');
     // "Sem letra" em tema que pede logo (ADPC, ou tema próprio com a opção marcada): mostra a logo como na entrada
     const clearLogo = s.clear && s.slide && s.slide.kind !== 'media' && !!(s.themeDef ? s.themeDef.clearLogo : themeById(s.themeId)?.clearLogo);
-    const html = s.waiting ? waitingHTML(s.church) : s.logo || clearLogo ? logoHTML(s.church) : s.showBase && s.base ? baseHTML(s.base) : s.clear || !s.slide ? '' : slideHTML(s.slide, s.mode);
+    const html = s.waiting ? waitingHTML(s.church) : s.logo || clearLogo ? logoHTML(s.church) : s.showBase && s.base ? baseHTML(s.base) : s.clear || !s.slide ? '' : slideHTML(s.slide, s.mode, { style: s.lyricStyle });
     // marca da igreja embaixo: só com letra ou Bíblia na tela (some na logo, espera, cartaz, vídeo e tela preta)
     const markLogo = s.church?.logo === '/brand/adpc.png' ? '/brand/intro/mask.png' : s.church?.logo;
     const showMark = !!(s.church?.mark && markLogo && s.slide && !s.clear && !s.logo && !s.waiting && !(s.showBase && s.base) && s.slide.kind !== 'media');

@@ -31,7 +31,7 @@ const SECTION_TYPES = [
 ];
 const WORD_LABEL = /^(pr[ée][\s-]?refr[aã]o|pre[\s-]?chorus|refr[aã]o|chorus|coro|verso|verse|estrofe|ponte|bridge|intro|introdu[cç][aã]o|final|outro|ending)\s*(\d*)\s*:?\s*(?:\(?\s*(\d+)\s*x\s*\)?)?$/i;
 const BRACKET_LABEL = /^\[([^\]]+)\]\s*(?:\(?\s*(\d+)\s*x\s*\)?)?$/i;
-const META = /^(artista|autor|artist|author|tom|key|bpm|tags|ordem|order|notas?|note|ingl[eê]s|english|destaque)\s*:\s*(.*)$/i;
+const META = /^(artista|autor|artist|author|tom|key|bpm|tags|ordem|order|notas?|note|ingl[eê]s|english|destaque|estilo)\s*:\s*(.*)$/i;
 const REPEAT_TAIL = /\s*\(\s*(?:(\d+)\s*x|(bis))\s*\)\s*$/i;
 
 function matchLabel(t) {
@@ -85,6 +85,7 @@ export function parseSong(text) {
       else if (k === 'bpm') meta.bpm = v;
       else if (/^not/.test(k)) meta.note = v;
       else if (/^(ingl|engl)/.test(k)) meta.enStatus = /auto/i.test(v) ? 'auto' : v.toLowerCase();
+      else if (k === 'estilo') meta.style = /simples|b[ií]blia|normal|limp/i.test(v) ? 'simples' : /destaque|arte|art[ií]st/i.test(v) ? 'arte' : '';
       else if (k === 'destaque') meta.autoKw = !/^(n[aã]o|nenhum|off|sem)/i.test(v);
       else if (k === 'tags') meta.tags = v.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
       else meta.order = v.split(/[\s,]+/).map((s) => s.toUpperCase()).filter(Boolean);

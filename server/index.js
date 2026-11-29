@@ -337,7 +337,10 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (kind === 'song') {
       const max = slideMaxLines(live.mode);
       const src = repo.getSetting('auto_kw', '1') === '1' ? withAutoKeywords(payload.source, { title: payload.title || '', max }) : payload.source;
-      return buildSlides(parseSong(src), { maxLines: max });
+      const p = parseSong(src);
+      const slides = buildSlides(p, { maxLines: max });
+      if (p.meta?.style) slides.forEach((s) => (s.style = p.meta.style)); // "Estilo:" no louvor vale mais que o padrão
+      return slides;
     }
     return String(payload.text || '')
       .split(/\n\s*\n/)
@@ -479,6 +482,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       rehearsal: !!live.rehearsal,
       autoKw: repo.getSetting('auto_kw', '1') === '1',
       testGrid: !!live.testGrid,
+      lyricStyle: repo.getSetting('lyric_style', 'arte'),
       now: Date.now(),
       resume: live.resume ? { title: live.resume.title, slide: live.resume.slide, at: live.resume.at } : null,
       screen: live.frozen ? frozenScreen() : null,
@@ -891,6 +895,9 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       case 'theme':
         live.themeId = c.value;
         repo.setSetting('theme', c.value);
+        break;
+      case 'lyric-style':
+        if (['arte', 'simples'].includes(c.value)) repo.setSetting('lyric_style', c.value);
         break;
       case 'transition':
         if (['suave', 'desfoque', 'subir', 'zoom', 'tema', 'nenhuma'].includes(c.value)) { live.transition = c.value; repo.setSetting('transition', c.value); }

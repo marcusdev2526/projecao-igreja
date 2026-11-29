@@ -67,6 +67,7 @@
   <section class="panel live">
     <div class="pv-tools">
       <label title="Transição entre os slides"><span>Transição</span><select class="sel sm" id="trSel"><option value="suave">Suave</option><option value="desfoque">Desfoque</option><option value="subir">Subir</option><option value="zoom">Zoom</option><option value="tema">Do tema</option><option value="nenhuma">Corte</option></select></label>
+      <label title="Como a letra aparece no telão"><span>Letra</span><select class="sel sm" id="lyStyle"><option value="arte">Com destaque</option><option value="simples">Simples (como a Bíblia)</option></select></label>
       <select class="sel sm" id="trSpeedSel" title="Velocidade da transição"><option value="lenta">Lenta</option><option value="normal">Normal</option><option value="rapida">Rápida</option></select>
       <span class="pv-next" id="nextLine"></span>
     </div>
@@ -331,7 +332,7 @@
   <div class="modal-h">
     <h2 id="edTitle">Novo louvor</h2>
     <div class="acts">
-      <button class="btn sm" id="edKw" title="Sugere a palavra-chave de cada slide (estilo do vídeo)">Destacar palavras</button><label class="chk ed-akw" title="Desmarcado: o telão não destaca palavras sozinho neste louvor (só o que você marcar com *palavra*)"><input type="checkbox" id="edAutoKw" checked> Destaque automático</label>
+      <button class="btn sm" id="edKw" title="Sugere a palavra-chave de cada slide (estilo do vídeo)">Destacar palavras</button><label class="ed-akw" title="Como este louvor aparece no telão">Estilo <select class="sel sm" id="edStyle"><option value="">Padrão do culto</option><option value="arte">Com destaque</option><option value="simples">Simples (como a Bíblia)</option></select></label><label class="chk ed-akw" title="Desmarcado: o telão não destaca palavras sozinho neste louvor (só o que você marcar com *palavra*)"><input type="checkbox" id="edAutoKw" checked> Destaque automático</label>
       <button class="btn sm" id="edOfficial" title="Colocar o inglês: tradução automática ou letra oficial">Inglês</button>
       <button class="btn sm" id="edTr" hidden>Traduzir</button>
       <button class="btn sm" id="edUndo" title="Desfazer a última sugestão" disabled>↶ Desfazer</button>

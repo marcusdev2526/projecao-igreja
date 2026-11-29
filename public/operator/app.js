@@ -100,6 +100,7 @@ socket.on('state', (s) => {
   document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.mode));
   $('themeName').textContent = themeLabel(s.themeId);
   $('trSel').value = s.transition || 'suave';
+  $('lyStyle').value = s.lyricStyle || 'arte';
   $('trSpeedSel').value = s.trSpeed || 'normal';
   if ($('bibleMain').options.length) { $('bibleMain').value = s.bibleMain; $('bibleSecond').value = s.bibleSecond || ''; }
   $('blackBtn').classList.toggle('on', s.black);
@@ -833,6 +834,7 @@ function renderThemeGallery() {
   }
 }
 $('trSel').onchange = () => cmd({ type: 'transition', value: $('trSel').value });
+$('lyStyle').onchange = () => { cmd({ type: 'lyric-style', value: $('lyStyle').value }); toast($('lyStyle').value === 'simples' ? 'Letra simples: linhas limpas, como a Bíblia' : 'Letra com destaque (estilo do tema)'); };
 $('trSpeedSel').onchange = () => cmd({ type: 'transition', speed: $('trSpeedSel').value });
 // Recado para o palco: abre uma caixinha acima da barra de comando
 $('msgBtn').onclick = () => { $('msgPop').hidden = !$('msgPop').hidden; if (!$('msgPop').hidden) $('msgIn').focus(); };
@@ -1016,6 +1018,19 @@ _tudo é_ *GRAÇA*
 `;
 
 let edHadMarkup = false;
+// "Estilo:" no cabeçalho do louvor (vazio = segue o padrão do culto)
+const STYLE_RE = /^\s*estilo\s*:\s*(.*)$/im;
+const edStyleNow = () => { const m = $('edSource').value.match(STYLE_RE); const v = m ? (/simples|b[ií]blia|normal|limp/i.test(m[1]) ? 'simples' : 'arte') : ''; return v || live?.lyricStyle || 'arte'; };
+function setStyleHeader(source, v) {
+  const lines = String(source || '').replace(/\r/g, '').split('\n').filter((l) => !/^\s*estilo\s*:/i.test(l));
+  if (!v) return lines.join('\n');
+  let at = 0;
+  while (at < lines.length && !lines[at].trim()) at++;
+  at++;
+  while (at < lines.length && /^(artista|autor|artist|author|tom|key|bpm|tags|ordem|order|notas?|note|ingl[eê]s|english|destaque)\s*:/i.test(lines[at].trim())) at++;
+  lines.splice(at, 0, 'Estilo: ' + (v === 'simples' ? 'simples' : 'com destaque'));
+  return lines.join('\n');
+}
 async function openEditor(id) {
   edId = id || null;
   if (id) {
@@ -1101,6 +1116,7 @@ function renderEditorPreview() {
   const autoOn = live?.autoKw !== false && !NO_AUTO_KW.test($('edSource').value) && !HAS_KW_MARKUP($('edSource').value);
   const slides = buildSlides(autoOn ? parseSong(withAutoKeywords($('edSource').value, { title: p.title, max: slideMaxLines(edMode) })) : p, { maxLines: slideMaxLines(edMode) });
   $('edAutoKw').checked = !NO_AUTO_KW.test($('edSource').value);
+  { const m = $('edSource').value.match(STYLE_RE); $('edStyle').value = m ? (/simples|b[ií]blia|normal|limp/i.test(m[1]) ? 'simples' : 'arte') : ''; }
   const order = p.arrangement.join(' → ');
   $('edMeta').innerHTML = `<b>${esc(p.title || 'Sem título')}</b>${p.artist ? ' · ' + esc(p.artist) : ''}${p.key ? ' · Tom ' + esc(p.key) : ''}<br>
     ${p.sections.length} partes · ${slides.length} slides · ${p.hasEn ? (p.enStatus === 'auto' ? '<span class="ed-en">inglês automático (ao salvar, fica como revisado)</span>' : p.enStatus === 'oficial' ? 'inglês oficial' : 'com tradução EN') : 'sem tradução'}<br>Ordem: ${esc(order || '—')}`;
@@ -1115,7 +1131,7 @@ function renderEditorPreview() {
     box.appendChild(pv);
     const st = createStage(pv.querySelector('.host'));
     st.setTheme(themeId, themeDefOf(themeId));
-    st.show(slideHTML(s, edMode), { animate: false });
+    st.show(slideHTML(s, edMode, { style: edStyleNow() }), { animate: false });
   });
 }
 // Sugestões automáticas (palavra-chave e tradução) com desfazer
@@ -1327,6 +1343,7 @@ $('stTest').onclick = async () => {
 };
 
 $('edCancel').onclick = () => $('editor').close();
+$('edStyle').onchange = () => edSet(setStyleHeader($('edSource').value, $('edStyle').value), $('edStyle').value === 'simples' ? 'Este louvor aparece simples, como a Bíblia' : $('edStyle').value ? 'Este louvor aparece com destaque' : 'Este louvor segue o padrão do culto');
 $('edAutoKw').onchange = () => edSet(setAutoKw($('edSource').value, $('edAutoKw').checked), $('edAutoKw').checked ? 'Destaque automático ligado neste louvor' : 'Este louvor fica sem destaque (a não ser o que você marcar)');
 $('edSave').onclick = async () => {
   let src0 = $('edSource').value;

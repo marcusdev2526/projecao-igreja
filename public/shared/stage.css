@@ -748,3 +748,8 @@
 @keyframes wgb-ring { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(3.2); } }
 .wg-count.go { animation: wg-count .9s cubic-bezier(.2,.8,.2,1) both; }
 .wg-draw.p-count .wg-brand, .wg-draw.p-reel .wg-brand { display: none; }
+/* letra simples (como a Bíblia): um pouco maior que o versículo, já que as linhas são curtas */
+.lyric-simple .verse { font-size: calc(92px * var(--fs, 1)); line-height: 1.22; }
+.lyric-simple.long .verse { font-size: calc(74px * var(--fs, 1)); }
+.lyric-simple.mode-bi .verse { font-size: calc(76px * var(--fs, 1)); }
+.lyric-simple .verse2 { font-size: 46px; }

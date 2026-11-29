@@ -53,7 +53,8 @@ function lineHTML(line, asIs = false) {
 }
 
 // mode: 'pt' | 'pt-en' | 'en' | 'en-pt'
-export function slideHTML(slide, mode = 'pt') {
+// opts.style: 'simples' = letra limpa, igual ao versículo da Bíblia (sem fontes misturadas nem palavra gigante)
+export function slideHTML(slide, mode = 'pt', opts = {}) {
   if (!slide) return '';
   if (slide.kind === 'bible') return bibleHTML(slide, mode);
   if (slide.kind === 'widget') return widgetHTML(slide.widget);
@@ -68,6 +69,7 @@ export function slideHTML(slide, mode = 'pt') {
     return `<div class="slide-content mode-pt"><div class="primary">${(slide.text || '').split('\n').map((l) => lineHTML(l, true)).join('')}</div></div>`;
   }
   const lines = slide.lines || [];
+  if ((slide.style || opts.style) === 'simples' && slide.kind !== 'text') return simpleHTML(lines, mode);
   const hasEn = lines.some((l) => l.en);
   const effMode = hasEn ? mode : 'pt';
   const enMain = effMode === 'en' || effMode === 'en-pt';
@@ -81,6 +83,29 @@ export function slideHTML(slide, mode = 'pt') {
     if (sec.length) secondary = `<div class="divider"></div><div class="secondary">${sec.map((s) => `<div>${esc(s)}</div>`).join('')}</div>`;
   }
   return `<div class="slide-content ${bi ? 'mode-bi' : 'mode-single'}"><div class="primary">${primary}</div>${secondary}</div>`;
+}
+
+// Letra simples: linhas limpas como o versículo (mesma fonte e tamanho da Bíblia), tradução embaixo
+function simpleHTML(lines, mode) {
+  const hasEn = lines.some((l) => l.en);
+  const m = hasEn ? mode : 'pt';
+  const enMain = m === 'en' || m === 'en-pt';
+  const bi = m === 'pt-en' || m === 'en-pt';
+  // palavra em MAIÚSCULAS do destaque volta ao normal; cada linha começa com maiúscula
+  const tidy = (t) => {
+    const w = String(t || '').split(/(\s+)/);
+    const allCaps = w.filter((x) => /\p{L}{2,}/u.test(x)).every((x) => x === x.toLocaleUpperCase('pt-BR'));
+    const out = allCaps ? w.join('') : w.map((x) => (/^\p{Lu}{2,}[\p{P}]*$/u.test(x) ? x.toLocaleLowerCase('pt-BR') : x)).join('');
+    const lo = allCaps ? out.toLocaleLowerCase('pt-BR') : out;
+    return lo.replace(/^(\P{L}*)(\p{L})/u, (m, a, c) => a + c.toLocaleUpperCase('pt-BR'));
+  };
+  const pt = lines.map((l) => tidy(stripMarkup(l.pt))).filter(Boolean);
+  const en = lines.map((l) => tidy(l.en || '')).filter(Boolean);
+  const main = enMain && en.length ? en : pt;
+  const other = enMain ? pt : en;
+  const len = main.join(' ').length;
+  return `<div class="slide-content bible lyric-simple ${bi && other.length ? 'mode-bi' : 'mode-single'}${len > 140 ? ' long' : ''}"><div class="primary"><div class="verse">${main.map(esc).join('<br>')}</div></div>${
+    bi && other.length ? `<div class="divider"></div><div class="secondary verse2">${other.map(esc).join('<br>')}</div>` : ''}</div>`;
 }
 
 // Versículo: texto no idioma principal, tradução embaixo e a referência
