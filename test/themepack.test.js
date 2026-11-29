@@ -35,3 +35,26 @@ test('temas em lote: exporta .zip com a mídia e importa em outro computador', (
   assert.equal(importThemes(Buffer.from(JSON.stringify(themes[1])), 'santa-ceia.json', { mediaDir: b, mediaExt: EXT }).length, 1);
   assert.throws(() => importThemes(Buffer.from('{"x":1}'), 'x.json', { mediaDir: b, mediaExt: EXT }), /Nenhum tema/);
 });
+
+test('levar tudo para outro computador: exporta e restaura (mantém as senhas daqui)', async () => {
+  const { buildFullZip, applyPendingRestore } = await import('../server/backup.js');
+  const { DatabaseSync } = await import('node:sqlite');
+  const A = fs.mkdtempSync(path.join(os.tmpdir(), 'pcA-')), B = fs.mkdtempSync(path.join(os.tmpdir(), 'pcB-'));
+  const mk = (dir, song, pin) => { const d = new DatabaseSync(path.join(dir, 'louvores.db')); d.exec('CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE IF NOT EXISTS song (title TEXT)'); d.prepare('INSERT INTO song VALUES (?)').run(song); d.prepare('INSERT INTO setting VALUES (?,?)').run('pin_hash', pin); return d; };
+  const dA = mk(A, 'Eu Me Rendo', 'pinA');
+  fs.mkdirSync(path.join(A, 'media')); fs.writeFileSync(path.join(A, 'media', 'fundo.mp4'), 'VID');
+  const zipFile = path.join(os.tmpdir(), 'tr-' + Date.now() + '.zip');
+  await buildFullZip(dA, A, zipFile);
+  dA.close();
+  mk(B, 'Demonstração', 'pinB').close();
+  fs.copyFileSync(zipFile, path.join(B, 'restaurar.zip'));
+  const r = applyPendingRestore(B, path.join(B, 'louvores.db'));
+  assert.equal(r.ok, true);
+  const dB = new DatabaseSync(path.join(B, 'louvores.db'));
+  assert.deepEqual(dB.prepare('SELECT title FROM song').all().map((x) => x.title), ['Eu Me Rendo']);
+  assert.equal(dB.prepare("SELECT value FROM setting WHERE key='pin_hash'").get().value, 'pinB');
+  dB.close();
+  assert.equal(fs.readFileSync(path.join(B, 'media', 'fundo.mp4'), 'utf8'), 'VID');
+  assert.ok(fs.readdirSync(B).some((f) => f.startsWith('antes-de-restaurar-')));
+  assert.ok(!fs.existsSync(path.join(B, 'restaurar.zip')));
+});

@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { parseBibleJson, seedBibles } from './bibleimport.js';
 import { makeDecks, convertPresentation } from './decks.js';
-import { makeBackup } from './backup.js';
+import { makeBackup, buildFullZip, applyPendingRestore } from './backup.js';
 import { translateLines, keywordChunks, askClaude, alignOfficial, DEFAULT_MODEL } from './ai.js';
 import { lyricLines, missingTranslations, insertTranslations, setEnStatus, englishLines, withAutoKeywords } from '../public/shared/enhance.js';
 import { fetchLyrics, searchLyricsOnline, fetchOnlineResult, findSameSong } from './urlimport.js';
@@ -26,11 +26,15 @@ import { parseRef, refText } from '../public/shared/bible.js';
 import { makeSecurity, safeFetch } from './security.js';
 import { BIBLE_CATALOG } from './biblecatalog.js';
 import { exportThemes, importThemes } from './themepack.js';
+import AdmZip from 'adm-zip';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkgVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })();
 
 export function startServer({ port = Number(process.env.PORT) || 3000, dataDir = process.env.DATA_DIR || path.join(ROOT, 'data') } = {}) {
+  // restauração pedida (levar tudo de outro computador): troca o banco antes de abrir
+  const restored = applyPendingRestore(dataDir, path.join(dataDir, 'louvores.db'));
+  if (restored) console.log(restored.ok ? `  Restaurado de outro computador (${restored.files} arquivos de mídia)` : '  Não deu para restaurar: ' + restored.error);
   const db = openDb(path.join(dataDir, 'louvores.db'));
   const repo = makeRepo(db);
   seedBibles(repo, path.join(ROOT, 'seed/biblias'));
@@ -88,7 +92,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     res.redirect('/entrar.html?next=' + encodeURIComponent(req.originalUrl));
   });
   // API: pela rede precisa de PIN; pregador/pedidos só o necessário, com a chave do QR
-  const LOCAL_ONLY = /^\/(system|security|update\/(settings|apply)|settings\/ai|settings\/backup|backup\/|export)/;
+  const LOCAL_ONLY = /^\/(system|security|update\/(settings|apply)|settings\/ai|settings\/backup|backup\/|export|transfer)/;
   app.use('/api', (req, res, next) => {
     const p = req.path;
     const m = req.method;
@@ -1328,6 +1332,25 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     repo.setSetting('backup_dir', dir);
     repo.setSetting('backup_on', req.body.on ? '1' : '0');
     ok(res);
+  }));
+  // Levar TUDO para outro computador: louvores, cultos, temas, Bíblias, configurações, mídias e apresentações
+  app.get('/api/transfer/export', wrap(async (req, res) => {
+    const tmp = path.join(os.tmpdir(), `projecao-completo-${Date.now()}.zip`);
+    await buildFullZip(db, dataDir, tmp);
+    res.download(tmp, `projecao-completo-${new Date().toLocaleDateString('sv-SE')}.zip`, () => fs.rmSync(tmp, { force: true }));
+  }));
+  const restoreUpload = multer({ storage: multer.diskStorage({ destination: os.tmpdir() }), limits: { fileSize: 50 * 1024 ** 3 } });
+  app.post('/api/transfer/restore', restoreUpload.single('file'), wrap((req, res) => {
+    if (!req.file) throw new Error('Escolha o arquivo projecao-completo (ou projecao-backup) .zip');
+    try {
+      let ok1 = false;
+      try { const e = new AdmZip(req.file.path).getEntry('projecao.db'); ok1 = !!e && e.getData().subarray(0, 15).toString() === 'SQLite format 3'; } catch {}
+      if (!ok1) throw new Error('Esse arquivo não é um backup completo da projeção');
+      fs.copyFileSync(req.file.path, path.join(dataDir, 'restaurar.zip'));
+    } finally { fs.rmSync(req.file.path, { force: true }); }
+    ok(res, { restarting: true });
+    // reinicia para trocar o banco com tudo fechado (o aplicativo reabre sozinho)
+    setTimeout(() => process.exit(RESTART_CODE), 800);
   }));
   app.post('/api/backup/run', wrap(async (req, res) => {
     const r = await backup.run();

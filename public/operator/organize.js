@@ -279,6 +279,28 @@ export function initOrganize(ctx) {
       toast(e.message);
     }
   });
+  // Levar tudo para outro computador
+  $('trExport').onclick = () => {
+    const a = document.createElement('a');
+    a.href = '/api/transfer/export'; a.download = '';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('trInfo').textContent = 'Preparando o arquivo… (com muitos vídeos pode levar alguns minutos)';
+  };
+  $('trRestore').onclick = () => $('trFile').click();
+  $('trFile').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!confirm(`Restaurar "${f.name}"?\n\nOs louvores, cultos, temas e configurações DESTE computador serão trocados pelos do arquivo. (Uma cópia do que está aqui fica guardada na pasta de dados.) O aplicativo reabre sozinho.`)) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    $('trInfo').textContent = `Enviando ${(f.size / 1048576).toFixed(0)} MB…`;
+    try {
+      await api('/api/transfer/restore', { method: 'POST', body: fd });
+      $('trInfo').textContent = 'Restaurando… o aplicativo vai reabrir em instantes.';
+      setTimeout(() => location.reload(), 6000);
+    } catch (err) { $('trInfo').textContent = err.message; }
+  };
   $('bkNow').onclick = async () => {
     try {
       await api('/api/settings/backup', { method: 'PUT', body: { dir: $('bkDir').value.trim(), on: $('bkOn').checked } });

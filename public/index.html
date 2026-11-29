@@ -751,6 +751,9 @@
     <p class="muted small">Uma vez por dia o sistema salva louvores, cultos, temas, mídias e apresentações num arquivo .zip (guarda os 10 últimos). Use um pen drive ou a pasta do Google Drive para computador.</p>
     <label>Pasta do backup <input id="bkDir" class="search" placeholder="D:\Backup Projeção  ou  G:\Meu Drive\Projeção"></label>
     <div class="bk-row"><label class="chk"><input type="checkbox" id="bkOn"> Fazer backup todo dia</label><button class="btn sm" id="bkNow">Fazer backup agora</button><span class="muted small" id="bkInfo"></span></div>
+    <h3 class="st-h" style="margin-top:14px">Levar tudo para outro computador</h3>
+    <p class="muted small">Um arquivo só com louvores, cultos, temas, Bíblias, configurações, fundos, vídeos e apresentações. No outro computador, instale o aplicativo, abra Configurações e clique em <b>Restaurar</b>. Senhas e chave da IA não vão junto (cadastre lá de novo).</p>
+    <div class="bk-row"><button class="btn sm primary" id="trExport">Exportar tudo (.zip)</button><button class="btn sm" id="trRestore">Restaurar de um arquivo…</button><input type="file" id="trFile" accept=".zip" hidden><span class="muted small" id="trInfo"></span></div>
     <h3 class="st-h" style="margin-top:14px">Atualizações</h3>
     <p class="muted small">O sistema busca a versão nova no GitHub, instala e reabre sozinho. Seus louvores, temas e configurações ficam onde estão.</p>
     <label>Repositório no GitHub <input id="upRepo" class="search" placeholder="usuario/repositorio"></label>
