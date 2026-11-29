@@ -3,7 +3,7 @@
 //  • abre o painel numa janela própria e o telão em tela cheia no projetor (2º monitor), sozinho
 //  • funciona sem internet; os dados ficam em %LOCALAPPDATA%\ProjecaoIgreja\dados (atualizar/reinstalar não apaga)
 //  • depois de uma atualização pelo botão "Atualizar", religa o servidor e recarrega as janelas
-import { app, BrowserWindow, screen, shell, Menu, dialog } from 'electron';
+import { app, BrowserWindow, screen, shell, Menu, dialog, ipcMain, globalShortcut } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -73,9 +73,10 @@ function startServer() {
     server = null;
     if (quitting) return;
     if (code === RESTART_CODE) {
-      // atualização instalada: religa e recarrega as janelas com a versão nova
-      startServer();
-      if (await waitReady()) { panel?.reload(); tel?.reload(); }
+      // atualização instalada: reabre o aplicativo inteiro (assim a parte das janelas também fica nova)
+      quitting = true;
+      app.relaunch();
+      app.exit(0);
       return;
     }
     if (code === 0) { quitting = true; return app.quit(); } // "Fechar o sistema"
@@ -102,9 +103,36 @@ async function waitReady(ms = 40000) {
   return false;
 }
 
+// ---------------------------------------------------------------- monitores
+// Preferência do telão: 'auto' (o monitor que não é o do painel), o id de um monitor, ou 'janela'
+const PREF = path.join(HOME, 'aplicativo.json');
+const readPref = () => { try { return JSON.parse(fs.readFileSync(PREF, 'utf8')); } catch { return {}; } };
+const writePref = (o) => { try { fs.mkdirSync(HOME, { recursive: true }); fs.writeFileSync(PREF, JSON.stringify({ ...readPref(), ...o }, null, 2)); } catch {} };
+const panelDisplay = () => (panel && !panel.isDestroyed() ? screen.getDisplayMatching(panel.getBounds()) : screen.getPrimaryDisplay());
+// Onde o telão deve ficar em tela cheia. null = não há outro monitor (ou escolheu "janela"): o telão vira janela comum
+// e NUNCA cobre o painel.
+function telaoDisplay() {
+  const all = screen.getAllDisplays();
+  const pd = panelDisplay();
+  const pref = readPref().telao || 'auto';
+  if (pref === 'janela') return null;
+  if (pref !== 'auto') { const d = all.find((x) => String(x.id) === String(pref)); if (d && d.id !== pd.id) return d; }
+  return all.find((x) => x.id !== pd.id) || null;
+}
+function displaysInfo() {
+  const pd = panelDisplay();
+  const td = tel && !tel.isDestroyed() && tel.isVisible() ? screen.getDisplayMatching(tel.getBounds()) : null;
+  const prim = screen.getPrimaryDisplay();
+  return {
+    pref: readPref().telao || 'auto',
+    telaoOpen: !!(tel && !tel.isDestroyed()),
+    telaoFull: !!(tel && !tel.isDestroyed() && tel.isFullScreen()),
+    displays: screen.getAllDisplays().map((d, i) => ({ id: String(d.id), n: i + 1, label: d.label || '', w: d.size.width, h: d.size.height, primary: d.id === prim.id, panel: d.id === pd.id, telao: !!td && td.id === d.id })),
+  };
+}
+
 // ---------------------------------------------------------------- janelas
 const SAFE = { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false };
-const external = () => { const p = screen.getPrimaryDisplay(); return screen.getAllDisplays().find((d) => d.id !== p.id) || null; };
 function lock(win) {
   const wc = win.webContents;
   wc.on('will-navigate', (e, url) => { if (!url.startsWith(BASE)) { e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); } });
@@ -121,39 +149,58 @@ function lock(win) {
     if (i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
     else if (i.control && i.shift && i.key.toLowerCase() === 'i') { wc.toggleDevTools(); e.preventDefault(); }
     else if (i.control && !i.shift && i.key.toLowerCase() === 'r') { wc.reload(); e.preventDefault(); }
+    // Esc no telão que está em cima do painel (mesmo monitor): sai da tela cheia e mostra o painel
+    else if (win === tel && i.key === 'Escape' && win.isFullScreen() && screen.getDisplayMatching(win.getBounds()).id === panelDisplay().id) { telaoWindowed(); e.preventDefault(); }
   });
 }
 function openPanel() {
-  panel = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 620, show: false, title: 'Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#0b0f17', webPreferences: SAFE });
+  panel = new BrowserWindow({ width: 1440, height: 900, minWidth: 1100, minHeight: 620, show: false, title: 'Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#0b0f17', webPreferences: { ...SAFE, preload: path.join(ROOT, 'electron', 'preload.cjs') } });
   lock(panel);
   panel.once('ready-to-show', () => { panel.maximize(); panel.show(); });
   panel.on('page-title-updated', (e) => e.preventDefault());
   panel.on('closed', () => { panel = null; app.quit(); });
+  // painel mudou de monitor: o telão vai para o outro
+  panel.on('moved', () => { if (tel) placeTelao(); });
   panel.loadURL(BASE + '/');
 }
-// Telão: em tela cheia no projetor; sem projetor, abre numa janela que você arrasta (F11 = tela cheia)
+// Telão: tela cheia no outro monitor (projetor/TV); com um monitor só, abre como janela comum ao lado do painel
 function openTelao() {
-  const ext = external();
-  if (tel && !tel.isDestroyed()) {
-    if (ext) placeTelao(ext);
-    tel.show();
-    tel.focus();
-    return;
-  }
-  tel = new BrowserWindow({ width: 960, height: 540, show: false, title: 'Telão · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', frame: !ext, webPreferences: { ...SAFE, backgroundThrottling: false } });
+  if (tel && !tel.isDestroyed()) { placeTelao(); tel.show(); if (!tel.isFullScreen()) tel.focus(); return; }
+  tel = new BrowserWindow({ width: 960, height: 540, show: false, title: 'Telão · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', webPreferences: { ...SAFE, backgroundThrottling: false } });
   lock(tel);
   tel.on('page-title-updated', (e) => e.preventDefault());
   tel.on('closed', () => { tel = null; });
-  tel.once('ready-to-show', () => { if (ext) placeTelao(ext); tel.show(); if (panel) panel.focus(); });
+  tel.once('ready-to-show', () => { placeTelao(); tel.show(); if (panel) panel.focus(); });
   tel.loadURL(BASE + '/screen.html');
 }
-function placeTelao(d) {
+function telaoWindowed() {
   if (!tel) return;
+  tel.setAlwaysOnTop(false);
   tel.setFullScreen(false);
+  const wa = panelDisplay().workArea;
+  tel.setBounds({ x: wa.x + wa.width - 980, y: wa.y + wa.height - 580, width: 960, height: 540 });
+  panel?.show();
+  panel?.focus();
+}
+function placeTelao() {
+  if (!tel || tel.isDestroyed()) return;
+  const d = telaoDisplay();
+  if (!d) return telaoWindowed();
+  tel.setAlwaysOnTop(false);
+  if (tel.isFullScreen()) tel.setFullScreen(false);
   tel.setBounds(d.bounds);
   tel.setFullScreen(true);
-  tel.setAlwaysOnTop(true, 'screen-saver');
+  panel?.focus();
 }
+// painel → aplicativo (botão "Projetando ▾" → monitores)
+ipcMain.handle('telao:info', () => displaysInfo());
+ipcMain.handle('telao:set', (_e, target) => {
+  target = String(target || 'auto');
+  if (target === 'fechar') { tel?.close(); return displaysInfo(); }
+  writePref({ telao: target });
+  if (tel) placeTelao(); else openTelao();
+  return displaysInfo();
+});
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
@@ -173,17 +220,15 @@ app.whenReady().then(async () => {
     return app.quit();
   }
   openPanel();
-  if (external()) openTelao();
-  // ligou o projetor com o sistema aberto: o telão vai sozinho para ele
-  screen.on('display-added', () => setTimeout(() => { const ext = external(); if (ext) { if (tel) placeTelao(ext); else openTelao(); } }, 800));
-  screen.on('display-removed', () => {
-    if (!tel || external()) return;
-    tel.setAlwaysOnTop(false);
-    tel.setFullScreen(false);
-    const wa = screen.getPrimaryDisplay().workArea;
-    tel.setBounds({ x: wa.x + 40, y: wa.y + 40, width: 960, height: 540 });
-  });
+  panel.once('show', () => { if (telaoDisplay()) openTelao(); });
+  // ligou/desligou o projetor ou mudou o modo do Windows (Win+P): reposiciona o telão sem nunca cobrir o painel
+  const relayout = () => setTimeout(() => { if (tel) placeTelao(); else if (telaoDisplay()) openTelao(); }, 900);
+  screen.on('display-added', relayout);
+  screen.on('display-removed', relayout);
+  screen.on('display-metrics-changed', () => { if (tel) setTimeout(placeTelao, 600); });
+  // socorro: Ctrl+Alt+T tira o telão da tela cheia e traz o painel (funciona mesmo com o telão por cima)
+  globalShortcut.register('Control+Alt+T', () => { if (tel?.isFullScreen()) telaoWindowed(); else if (tel) placeTelao(); panel?.show(); panel?.focus(); });
 });
 
-app.on('before-quit', () => { quitting = true; try { server?.kill(); } catch {} });
+app.on('before-quit', () => { quitting = true; try { globalShortcut.unregisterAll(); } catch {} try { server?.kill(); } catch {} });
 app.on('window-all-closed', () => app.quit());
