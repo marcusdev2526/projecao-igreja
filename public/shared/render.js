@@ -218,6 +218,8 @@ export function createStage(container, { live = false } = {}) {
       ambientVideo(layer);
       const newIsMedia = !!layer.querySelector('.media-full');
       const hasVideo = (el) => !!el.querySelector('.media-full video:not(.base-v)');
+      // vídeo na tela: o fundo animado do tema (partículas, gravura, motion) para e some — toda a força vai para o vídeo
+      stage.classList.toggle('video-on', hasVideo(layer));
       const cut = hasVideo(layer) || old.some(hasVideo);
       if (cut) layer.classList.remove('enter');
       old.forEach((o) => {
@@ -275,9 +277,11 @@ function ambientVideo(layer) {
     if (cv.style.display === 'none') return;
     try { ctx.filter = 'blur(2px) brightness(.5) saturate(1.25)'; ctx.drawImage(v, 0, 0, cv.width, cv.height); } catch {}
   };
-  const t = setInterval(draw, 2000);
+  // desenha o fundo desfocado só no começo e quando pular de trecho (tirar quadro do vídeo a cada 2 s travava vídeo 4K)
+  const t = setInterval(() => { if (!layer.isConnected) clearInterval(t); }, 5000);
   v.addEventListener('loadeddata', draw, { once: true });
   v.addEventListener('seeked', draw);
+  v.addEventListener('playing', () => setTimeout(draw, 300), { once: true });
 }
 
 // Reduz o texto se passar da área segura (8% de margem)

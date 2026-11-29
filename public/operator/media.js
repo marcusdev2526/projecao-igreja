@@ -359,10 +359,23 @@ export function initMedia(ctx) {
     receive(e.clipboardData);
   });
   async function receive(dt) {
-    const toService = !inMediaTab();
-    if (toService && !getService()) return toast('Abra um culto primeiro');
-    // arquivos colados sem nome (ex.: imagem copiada) ganham um nome
+    // arquivos colados sem nome (ex.: imagem copiada do WhatsApp/Telegram) ganham um nome
     const files = [...(dt.files || [])].map((f) => (f.name && f.name !== 'image.png' ? f : new File([f], `colado-${Date.now().toString(36)}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('quicktime', 'mov')}`, { type: f.type })));
+    // vai para a aba que está aberta: Cartazes, Slides, Avisos ou Mídia
+    const tab = !$('postersPane').hidden ? 'cartazes' : !$('decksPane').hidden ? 'slides' : !$('avisosPane').hidden ? 'avisos' : inMediaTab() ? 'midia' : 'culto';
+    if (files.length && tab === 'cartazes') { toast('Colando nos Cartazes…'); return uploadPosters(files); }
+    if (files.length && tab === 'slides') { toast('Colando nos Slides…'); return upload(files, { toService: false, asDeck: true }); }
+    if (files.length && tab === 'avisos') {
+      if (!getService()) return toast('Abra um culto primeiro');
+      toast('Colando nos Avisos…');
+      const imgs = files.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif)$/i.test(f.name));
+      const res = await upload(imgs.length > 1 ? imgs : files, { toService: true, asDeck: imgs.length > 1 });
+      if (imgs.length > 1 && files.length > imgs.length) await upload(files.filter((f) => !imgs.includes(f)), { toService: true });
+      loadDecks();
+      return res;
+    }
+    const toService = tab === 'culto';
+    if (toService && !getService()) return toast('Abra um culto primeiro');
     if (files.length) return upload(files, { toService });
     const url = (dt.getData('text/uri-list') || dt.getData('text') || '').split('\n').find((l) => /^https?:/i.test(l.trim()));
     if (!url) return toast(/^blob:/.test(dt.getData('text/uri-list') || '') ? 'Esse arquivo não pode ser arrastado do navegador. Salve no computador e arraste de lá.' : 'Não encontrei um arquivo para adicionar');

@@ -21,6 +21,10 @@ const ICON = path.join(ROOT, 'electron', 'icon.png');
 app.setAppUserModelId('br.org.adpcmacae.projecao');
 // vídeo e playback tocam com som assim que vão para o telão
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// vídeo: decodificação pela placa de vídeo (inclusive HEVC/H.265 do iPhone) e o telão nunca "dorme" em segundo plano
+app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport,D3D11VideoDecoder');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (panel) { if (panel.isMinimized()) panel.restore(); panel.focus(); } });
