@@ -76,7 +76,7 @@ export async function fileToSources(name, buf) {
     const text = value.replace(/\r/g, '').split('\n\n').join('\n');
     return splitSongs(text);
   }
-  if (ext === 'mufl') return muflToSources(buf);
+  if (ext === 'mufl' || ext === 'muf') return muflToSources(buf);
   if (ext === 'xml') return [openLyricsToSource(decodeText(buf))];
   if (ext === 'json') {
     const data = JSON.parse(decodeText(buf));
