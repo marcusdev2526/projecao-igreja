@@ -81,7 +81,7 @@ socket.on('state', (s) => {
   document.querySelectorAll('.item').forEach((el) => el.classList.toggle('live', +el.dataset.id === s.itemId));
   // seleção acompanha o que está no ar (ex.: avançou pelo celular para o próximo louvor)
   if (s.itemId && s.itemId !== prevItem && service?.items.some((i) => i.id === s.itemId)) selectItem(s.itemId, { keepScroll: false });
-  else if (selected?.item && s.mode !== selected.mode && selected.item.kind === 'song') selectItem(selected.item.id);
+  else if (selected?.item && s.mode !== selected.mode && selected.item.kind === 'song') { if (selected.libPreview) previewSong(selected.item.song_id); else selectItem(selected.item.id); }
   else markLiveSlide();
 });
 
@@ -231,6 +231,7 @@ $('songList').onclick = async (e) => {
     if (a >= 0 && b >= 0) { songSel = ids.slice(Math.min(a, b), Math.max(a, b) + 1); return paintSongSel(); }
   }
   songSel = [id]; songAnchor = id; paintSongSel();
+  previewSong(id);
 };
 async function addSongsToService(ids) {
   for (const sid of ids) await api(`/api/services/${service.id}/items`, { method: 'POST', body: { kind: 'song', song_id: sid } });
@@ -295,7 +296,7 @@ socket.on('songs-changed', async ({ id }) => {
   if (!service?.items.some((it) => it.song_id === id)) return;
   service = await api('/api/services/' + service.id);
   renderItems();
-  if (selected?.item?.song_id === id) selectItem(selected.item.id, { fresh: true });
+  if (selected?.item?.song_id === id) { if (selected.libPreview) previewSong(id); else selectItem(selected.item.id, { fresh: true }); }
   clearTimeout(chT); chT = setTimeout(loadSongs, 800);
 });
 socket.on('library', () => { clearTimeout(chT); chT = setTimeout(() => loadSongs(true), 300); });
@@ -578,6 +579,8 @@ async function selectItem(id, { fresh = false } = {}) {
 function renderSlides() {
   $('editSelBtn').hidden = !selected || !!selected.bible;
   $('addBibleBtn').hidden = !selected?.bible || !!selected.item;
+  $('prevAddBtn').hidden = !selected?.libPreview;
+  document.body.classList.toggle('lib-preview', !!selected?.libPreview);
   if (!selected) {
     $('selTitle').textContent = 'Selecione um item do culto';
     $('slideGrid').innerHTML = '';
@@ -590,7 +593,8 @@ function renderSlides() {
     $('selTitle').textContent = it.title || 'Mídia';
     return MEDIA.renderSelected(it).then(() => markLiveSlide(true));
   }
-  $('selTitle').textContent = it.kind === 'song' ? it.song_title : it.title || 'Aviso';
+  if (selected.libPreview) $('selTitle').innerHTML = `<span class="pv-tag">Prévia</span>${esc(it.song_title)}${it.artist ? ` <span class="pv-art">· ${esc(it.artist)}</span>` : ''}`;
+  else $('selTitle').textContent = it.kind === 'song' ? it.song_title : it.title || 'Aviso';
   $('slideGrid').innerHTML = selected.slides.length
     ? selected.slides.map((s) => `<div class="slide" data-i="${s.index}" data-type="${esc(s.type || 'verso')}">
         <div class="tag"><span>${esc(s.name)}${s.parts > 1 ? ` · ${s.part}/${s.parts}` : ''}</span><span class="num">${s.index + 1}</span></div>
@@ -601,6 +605,7 @@ function renderSlides() {
 function markLiveSlide(scroll) {
   const isLive = selected && live && (selected.bible
     ? live.kind === 'bible' && live.bible?.book === selected.bible.book && live.bible?.chapter === selected.bible.chapter
+    : selected.libPreview ? live.kind === 'song' && live.songId === selected.item.song_id && !live.itemId
     : live.itemId === selected.item.id);
   document.querySelectorAll('.slide').forEach((el) => el.classList.toggle('live', isLive && +el.dataset.i === live.index));
   const el = document.querySelector('.slide.live');
@@ -618,12 +623,30 @@ $('slideGrid').onclick = (e) => {
     else cmd({ type: 'bible', book: b.book, chapter: b.chapter, verse: +el.dataset.v });
     return;
   }
+  // prévia da biblioteca: clicar no trecho projeta o louvor a partir dele
+  if (selected.libPreview) {
+    if (live?.kind === 'song' && live.songId === selected.item.song_id && !live.itemId) return cmd({ type: 'goto', index });
+    return cmd({ type: 'song', id: selected.item.song_id, index });
+  }
   if (live?.itemId === selected.item.id) {
     if (selected.item.kind === 'media' && live.player) return cmd({ type: 'player', action: live.player.status === 'stopped' ? 'restart' : 'toggle' });
     if (selected.item.kind === 'seq' && live.index === index && live.player?.seqIndex === index) return cmd({ type: 'player', action: live.player.status === 'stopped' ? 'restart' : 'toggle' });
     cmd({ type: 'goto', index });
   } else cmd({ type: 'item', id: selected.item.id, index });
 };
+// Clique num louvor da biblioteca: mostra a letra aqui no centro para conferir (não projeta, não entra no culto)
+async function previewSong(id) {
+  const song = await getSong(id, true).catch(() => null);
+  if (!song) return;
+  const mode = live?.mode || 'pt';
+  const max = slideMaxLines(mode);
+  const slides = buildSlides(parseSong(live?.autoKw !== false ? withAutoKeywords(song.source, { title: song.title, max }) : song.source), { maxLines: max });
+  selected = { item: { id: null, kind: 'song', song_id: song.id, song_title: song.title, artist: song.artist }, slides, mode, libPreview: true };
+  document.querySelectorAll('#itemList .item').forEach((el) => el.classList.remove('sel'));
+  renderSlides();
+  $('slideGrid').scrollTop = 0;
+}
+$('prevAddBtn').onclick = () => { if (selected?.libPreview) addSongToService(selected.item.song_id); };
 $('editSelBtn').onclick = () => {
   if (!selected) return;
   if (selected.item.kind === 'song') openEditor(selected.item.song_id);
@@ -1183,7 +1206,7 @@ $('edSave').onclick = async () => {
     toast('Louvor salvo');
     await loadSongs();
     if (service) await openService(service.id);
-    if (selected?.item?.song_id === edId) selectItem(selected.item.id, { fresh: true });
+    if (selected?.item?.song_id === edId) { if (selected.libPreview) previewSong(edId); else selectItem(selected.item.id, { fresh: true }); }
   } catch (e) {
     toast(e.message);
   }
