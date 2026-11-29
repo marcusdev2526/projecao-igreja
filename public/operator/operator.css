@@ -2045,3 +2045,19 @@ body.right-min #library > :not(.rail) { display: none !important; }
 .dc-info b { font-size: 22px; } .dc-info span { color: #ffd24a; font-size: 15px; } .dc-info em { font-style: normal; color: var(--muted); font-size: 13px; }
 .dc-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .kb.k-draw { color: #ffd24a; }
+
+/* Mídia: nome e informações sempre inteiros em qualquer largura; botões aparecem por cima, à direita, ao passar o mouse */
+.mrow { position: relative; }
+.mrow .info { flex: 1 1 auto; min-width: 0; }
+.mrow .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.mrow .a .tdot { flex: none; }
+.mrow .macts { display: none; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); gap: 4px; padding: 4px 4px 4px 26px; border-radius: 8px; background: linear-gradient(90deg, rgba(21,29,48,0), #151d30 22px); }
+.mrow:hover .macts, .mrow:focus-within .macts { display: flex; }
+.mrow .macts .mini { display: inline-flex; }
+/* coluna estreita (notebook): os botões aparecem numa linha embaixo do nome, sem cobrir nada */
+#mediaList { container-type: inline-size; container-name: mlist; }
+@container mlist (max-width: 420px) {
+  .mrow { flex-wrap: wrap; }
+  .mrow .info { flex: 1 1 0; }
+  .mrow .macts { position: static; transform: none; background: none; padding: 6px 0 0 64px; width: 100%; justify-content: flex-start; }
+}

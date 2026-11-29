@@ -115,12 +115,12 @@ export function initMedia(ctx) {
     const rowHTML = (m) => { const k = sidePick.indexOf(m.name); return `<div class="mrow ${k >= 0 ? 'picked' : ''}" draggable="${!sideSel}" data-n="${esc(m.name)}" title="${sideSel ? 'Clique para marcar' : 'Arraste para o telão ou para o culto'}">
           ${sideSel ? `<span class="pick-n">${k >= 0 ? k + 1 : ''}</span>` : ''}
           <div class="mth t-${m.type}">${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted preload="metadata"></video>` : m.type === 'image' ? `<img src="${esc(m.url)}" loading="lazy" alt="">` : icon('audio')}${kindBadge(m.type, ' on-th')}</div>
-          <div class="info"><div class="t">${esc(pretty(m))}</div><div class="a"><i class="tdot t-${m.type}"></i>${m.type === 'audio' ? 'Playback' : TYPE_LABEL[m.type]} · ${size(m.size)} · ${when(m.mtime)}</div></div>
-          ${sideSel ? '' : `<button class="mini" data-act="show" title="Mostrar agora no telão">${icon('play')}</button>
+          <div class="info"><div class="t" title="${esc(pretty(m))}">${esc(pretty(m))}</div><div class="a"><i class="tdot t-${m.type}"></i>${m.type === 'audio' ? 'Playback' : TYPE_LABEL[m.type]} · ${size(m.size)} · ${when(m.mtime)}</div></div>
+          ${sideSel ? '' : `<div class="macts"><button class="mini" data-act="show" title="Mostrar agora no telão">${icon('play')}</button>
           ${m.type !== 'audio' ? `<button class="mini" data-act="poster" title="Usar como cartaz">${icon('pin')}</button>` : ''}
           ${m.type !== 'image' ? `<button class="mini ${m.cut ? 'on' : ''}" data-act="cut" title="${m.cut ? 'Cortado: ' + fmtT(m.cut.a) + ' a ' + (m.cut.b ? fmtT(m.cut.b) : 'fim') + ' · clique para mudar' : 'Cortar (começo e fim)'}">${icon('cut')}</button>` : ''}
           <button class="mini" data-act="add" title="Adicionar ao culto">${icon('plus')}</button>
-          <button class="mini danger" data-act="del" title="Excluir">${icon('trash')}</button>`}</div>`; };
+          <button class="mini danger" data-act="del" title="Excluir">${icon('trash')}</button></div>`}</div>`; };
     const CATS = [['video', 'Vídeos'], ['image', 'Imagens'], ['audio', 'Playbacks']];
     let html = '';
     if (!list.length) html = `<div class="empty">${media.length ? 'Nada encontrado' : 'Arraste vídeos, imagens ou músicas para cá'}</div>`;
