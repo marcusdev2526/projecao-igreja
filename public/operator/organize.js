@@ -3,6 +3,20 @@ import { askText } from '/operator/ask.js';
 import { BOOKS, parseRef, bookName } from '/shared/bible.js';
 // novo culto a partir de modelo, igreja/tela de espera e backup.
 
+// Salva um arquivo do sistema. No aplicativo, o próprio sistema grava em Downloads › Projeção ADPC (a janela de
+// download do navegador embutido às vezes não grava); no navegador, baixa normalmente.
+export async function saveFile(what, url) {
+  if (window.projApp) {
+    const r = await fetch('/api/save/' + what, { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Não deu para salvar');
+    return j;
+  }
+  const a = document.createElement('a');
+  a.href = url; a.download = '';
+  document.body.appendChild(a); a.click(); a.remove();
+  return null;
+}
 export function initOrganize(ctx) {
   const { api, cmd, toast, esc, socket, getService, openService, loadServices, getLive, renderItems } = ctx;
   const $ = (id) => document.getElementById(id);
@@ -291,12 +305,18 @@ export function initOrganize(ctx) {
   $('chGrid').onclick = () => { gridOn = !gridOn; cmd({ type: 'test-grid', value: gridOn }); $('chGrid').textContent = gridOn ? 'Esconder grade' : 'Mostrar grade no telão'; $('chGrid').classList.toggle('primary', gridOn); };
   $('settings')?.addEventListener('close', () => { if (gridOn) $('chGrid').click(); });
   // Levar tudo para outro computador
-  $('trExport').onclick = () => {
-    const a = document.createElement('a');
-    a.href = '/api/transfer/export'; a.download = '';
-    document.body.appendChild(a); a.click(); a.remove();
+  $('trExport').onclick = async () => {
     $('trInfo').textContent = 'Preparando o arquivo… (com muitos vídeos pode levar alguns minutos)';
+    $('trExport').disabled = true;
+    try {
+      const r = await saveFile('tudo', '/api/transfer/export');
+      $('trInfo').textContent = r ? `Salvo em ${r.file} (${(r.size / 1048576).toFixed(1)} MB). Leve esse arquivo para o outro computador.` : 'Baixando… (veja a pasta Downloads)';
+    } catch (e) { $('trInfo').textContent = e.message; } finally { $('trExport').disabled = false; }
   };
+  $('songExport')?.addEventListener('click', async (e) => {
+    e.preventDefault();
+    try { const r = await saveFile('louvores', '/api/export'); toast(r ? 'Louvores salvos em ' + r.file : 'Baixando o backup dos louvores…'); } catch (err) { toast(err.message); }
+  });
   $('trRestore').onclick = () => $('trFile').click();
   $('trFile').onchange = async (e) => {
     const f = e.target.files[0];

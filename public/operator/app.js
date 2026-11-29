@@ -5,7 +5,7 @@ import { THEMES, THEME_CATS, themeById, FONTS, newCustomTheme, MOTIONS } from '/
 import { BOOKS, parseRef, refText, bookName } from '/shared/bible.js';
 import { initBibleView } from '/operator/bible.js';
 import { initMedia } from '/operator/media.js';
-import { initOrganize } from '/operator/organize.js';
+import { initOrganize, saveFile } from '/operator/organize.js';
 import { initExtras } from '/operator/extras.js';
 import { initHelp } from '/operator/help.js';
 let MEDIA = null;
@@ -933,11 +933,9 @@ $('newThemeBtn').onclick = () => openThemeEditor(newCustomTheme());
 // Temas em lote (.zip com as imagens e vídeos de fundo)
 $('thExport').onclick = () => {
   if (!customThemes.length) return toast('Você ainda não tem temas próprios para exportar (use + Criar tema)');
-  const a = document.createElement('a');
-  a.href = '/api/themes/export';
-  a.download = '';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast(`Exportando ${customThemes.length} ${customThemes.length === 1 ? 'tema' : 'temas'} (.zip)`);
+  saveFile('temas', '/api/themes/export')
+    .then((r) => toast(r ? `Temas salvos em ${r.file}` : `Exportando ${customThemes.length} ${customThemes.length === 1 ? 'tema' : 'temas'} (.zip)`))
+    .catch((e) => toast(e.message));
 };
 $('thImport').onclick = () => $('thImportFile').click();
 $('thImportFile').onchange = async (e) => {

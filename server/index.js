@@ -92,7 +92,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     res.redirect('/entrar.html?next=' + encodeURIComponent(req.originalUrl));
   });
   // API: pela rede precisa de PIN; pregador/pedidos só o necessário, com a chave do QR
-  const LOCAL_ONLY = /^\/(system|security|update\/(settings|apply)|settings\/ai|settings\/backup|backup\/|export|transfer)/;
+  const LOCAL_ONLY = /^\/(system|security|update\/(settings|apply)|settings\/ai|settings\/backup|backup\/|export|transfer|save\/)/;
   app.use('/api', (req, res, next) => {
     const p = req.path;
     const m = req.method;
@@ -1247,6 +1247,42 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     }
     ok(res, { created, replaced });
   }));
+  // ---------- Salvar arquivos direto no computador (aplicativo) ----------
+  // No aplicativo, o download pelo navegador às vezes só abre a janela e não grava. Aqui o próprio sistema
+  // grava na pasta Downloads (ou Documentos) e devolve o caminho para mostrar ao operador.
+  function saveDir() {
+    const home = os.homedir();
+    const tries = [path.join(home, 'Downloads'), path.join(home, 'Documents'), path.join(home, 'Documentos'), home];
+    const base = tries.find((d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || home;
+    const dir = path.join(base, 'Projeção ADPC');
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  }
+  const uniqueFile = (dir, name) => {
+    let f = path.join(dir, name);
+    for (let i = 2; fs.existsSync(f); i++) f = path.join(dir, name.replace(/(\.[^.]+)$/, ` (${i})$1`));
+    return f;
+  };
+  const day = () => new Date().toLocaleDateString('sv-SE');
+  app.post('/api/save/:what', wrap(async (req, res) => {
+    const dir = saveDir();
+    let file;
+    if (req.params.what === 'tudo') {
+      file = uniqueFile(dir, `projecao-completo-${day()}.zip`);
+      const tmp = file + '.parcial';
+      await buildFullZip(db, dataDir, tmp);
+      fs.renameSync(tmp, file);
+    } else if (req.params.what === 'louvores') {
+      file = uniqueFile(dir, `backup-louvores-${day()}.json`);
+      fs.writeFileSync(file, JSON.stringify({ app: 'projecao-igreja', version: 1, exportedAt: new Date().toISOString(), songs: repo.allSongsFull() }));
+    } else if (req.params.what === 'temas') {
+      const list = repo.listThemes();
+      if (!list.length) throw new Error('Nenhum tema seu para exportar (crie um em + Criar tema)');
+      file = uniqueFile(dir, `temas-projecao-${day()}.zip`);
+      fs.writeFileSync(file, exportThemes(list, mediaDir));
+    } else throw new Error('Arquivo desconhecido');
+    ok(res, { file, size: fs.statSync(file).size });
+  }));
   app.get('/api/export', (req, res) => {
     const name = `backup-louvores-${new Date().toLocaleDateString('sv-SE')}.json`;
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
@@ -1408,9 +1444,10 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     ok(res, churchInfo());
   }));
   // Backup automático diário
-  const backup = makeBackup({ db, dataDir, getDir: () => repo.getSetting('backup_dir', '') });
+  // sem pasta escolhida: Downloads › Projeção ADPC › Backups
+  const backup = makeBackup({ db, dataDir, getDir: () => repo.getSetting('backup_dir', '') || (() => { const d = path.join(saveDir(), 'Backups'); fs.mkdirSync(d, { recursive: true }); return d; })() });
   async function backupIfDue() {
-    if (repo.getSetting('backup_on', '0') !== '1' || !repo.getSetting('backup_dir', '')) return;
+    if (repo.getSetting('backup_on', '0') !== '1') return;
     const today = new Date().toLocaleDateString('sv-SE');
     if (repo.getSetting('backup_last', '') === today) return;
     try {

@@ -179,7 +179,7 @@
     <div class="tag-row" id="tagRow"></div>
     <div class="sel-bar" id="songSelBar" hidden><span><b id="songSelN">0</b> selecionados</span><button class="btn sm primary" data-sb="add" title="Adicionar ao culto, nesta ordem">+ Adicionar ao culto</button><button class="sb-x" data-sb="x" title="Limpar seleção (Esc)">×</button></div>
     <div class="list" id="songList" tabindex="-1"></div>
-    <div class="panel-f"><span id="songCount"></span><span class="f-acts"><a href="#" class="link" id="histBtn" title="Louvores cantados nos últimos cultos">Histórico</a><a href="#" class="link" id="dedupeBtn" title="Apaga louvores com a letra repetida">Remover duplicados</a><a href="/api/export" class="link">Baixar backup</a></span></div>
+    <div class="panel-f"><span id="songCount"></span><span class="f-acts"><a href="#" class="link" id="histBtn" title="Louvores cantados nos últimos cultos">Histórico</a><a href="#" class="link" id="dedupeBtn" title="Apaga louvores com a letra repetida">Remover duplicados</a><a href="/api/export" class="link" id="songExport" title="Salva todos os louvores num arquivo (.json)">Baixar backup</a></span></div>
     </div>
 
     <div id="mediaPane" class="pane" hidden>
@@ -802,7 +802,7 @@
     <p class="muted small">A legenda some sozinha quando o telão está em tela preta, logo, espera, cartaz ou vídeo.</p>
     <h3 class="st-h" style="margin-top:14px">Backup automático</h3>
     <p class="muted small">Uma vez por dia o sistema salva louvores, cultos, temas, mídias e apresentações num arquivo .zip (guarda os 10 últimos). Use um pen drive ou a pasta do Google Drive para computador.</p>
-    <label>Pasta do backup <input id="bkDir" class="search" placeholder="D:\Backup Projeção  ou  G:\Meu Drive\Projeção"></label>
+    <label>Pasta do backup <input id="bkDir" class="search" placeholder="Em branco = Downloads › Projeção ADPC › Backups  (ou G:\Meu Drive\Projeção)"></label>
     <div class="bk-row"><label class="chk"><input type="checkbox" id="bkOn"> Fazer backup todo dia</label><button class="btn sm" id="bkNow">Fazer backup agora</button><span class="muted small" id="bkInfo"></span></div>
     <h3 class="st-h" style="margin-top:14px">Levar tudo para outro computador</h3>
     <p class="muted small">Um arquivo só com louvores, cultos, temas, Bíblias, configurações, fundos, vídeos e apresentações. No outro computador, instale o aplicativo, abra Configurações e clique em <b>Restaurar</b>. Senhas e chave da IA não vão junto (cadastre lá de novo).</p>
