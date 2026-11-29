@@ -60,14 +60,18 @@ function migrateOldData() {
 }
 
 // ---------------------------------------------------------------- servidor
+// religar depois de uma queda ou de uma atualização: o telão volta para onde estava
+let restoreNext = process.argv.includes('--restaurar');
 function startServer() {
+  const restore = restoreNext;
+  restoreNext = false;
   fs.mkdirSync(DATA, { recursive: true });
   const log = fs.openSync(path.join(DATA, 'sistema.log'), 'a');
   server = spawn(process.execPath, ['--no-warnings', path.join(ROOT, 'server', 'index.js')], {
     cwd: ROOT,
     windowsHide: true,
     stdio: ['ignore', log, log],
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(PORT), DATA_DIR: DATA, PROJECAO_LAUNCHER: '1', PROJECAO_APP: '1' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', PORT: String(PORT), DATA_DIR: DATA, PROJECAO_LAUNCHER: '1', PROJECAO_APP: '1', PROJECAO_RESTORE: restore ? '1' : '' },
   });
   server.on('exit', async (code) => {
     server = null;
@@ -75,7 +79,7 @@ function startServer() {
     if (code === RESTART_CODE) {
       // atualização instalada: reabre o aplicativo inteiro (assim a parte das janelas também fica nova)
       quitting = true;
-      app.relaunch();
+      app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== '--restaurar'), '--restaurar'] });
       app.exit(0);
       return;
     }
@@ -85,7 +89,7 @@ function startServer() {
     const now = Date.now();
     crashTimes.push(now);
     while (crashTimes.length && now - crashTimes[0] > 60000) crashTimes.shift();
-    if (crashTimes.length <= 5) { setTimeout(startServer, 1500); return; }
+    if (crashTimes.length <= 5) { restoreNext = true; setTimeout(startServer, 1500); return; }
     dialog.showErrorBox('Projeção ADPC', 'O sistema parou várias vezes seguidas.\nVeja o arquivo sistema.log em:\n' + DATA);
     app.quit();
   });

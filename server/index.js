@@ -178,6 +178,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   // começou a projetar algo: sai a logo / tela de espera (e a tela preta da abertura do sistema)
   live.startCover = true;
   function uncover() {
+    live.resume = null;
     live.logo = false;
     live.waiting = false;
     if (live.startCover) { live.black = false; live.startCover = false; }
@@ -399,6 +400,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       frozen: live.frozen,
       rehearsal: !!live.rehearsal,
       autoKw: repo.getSetting('auto_kw', '1') === '1',
+      resume: live.resume ? { title: live.resume.title, slide: live.resume.slide, at: live.resume.at } : null,
       screen: live.frozen ? frozenScreen() : null,
       mode: live.mode,
       themeId: live.themeId,
@@ -439,6 +441,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   function saveLive() {
     clearTimeout(saveT);
     saveT = setTimeout(() => {
+      if (live.resume && !live.kind) return; // ainda não decidiu se continua: guarda o ponto antigo
       const snap = { serviceId: live.serviceId, itemId: live.itemId, songId: live.songId, kind: live.kind, bible: live.bible, index: live.index, showBase: live.showBase, logo: live.logo, waiting: live.waiting, clear: live.clear, at: Date.now() };
       try { repo.setSetting('live_snapshot', JSON.stringify(snap)); } catch {}
     }, 400);
@@ -647,6 +650,15 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         live.clear = false;
         if (deckTimer) startDeckTimer();
         break;
+      case 'resume': {
+        const r = live.resume;
+        live.resume = null;
+        if (r) restoreSnap(r);
+        break;
+      }
+      case 'resume-dismiss':
+        live.resume = null;
+        break;
       case 'screen-goto':
         if (snapNavigable()) moveSnap(+c.index || 0);
         break;
@@ -720,7 +732,16 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         break;
       case 'timer':
         if (c.action === 'start') { live.timing.serviceStart = Date.now(); if (live.timing.blockId) live.timing.blockStart = Date.now(); }
-        if (c.action === 'reset') live.timing = { serviceStart: null, blockId: null, blockStart: null };
+        if (c.action === 'reset') {
+          // Encerrar culto: zera o tempo, limpa o telão (fica a logo) e esquece o ponto onde parou
+          live.timing = { serviceStart: null, blockId: null, blockStart: null };
+          if (c.endService) {
+            leaveItem(null);
+            Object.assign(live, { kind: null, itemId: null, songId: null, bible: null, title: '', slides: [], index: 0, clear: false, black: false, waiting: false, logo: true, resume: null });
+            if (live.frozen) { live.frozen = false; live.screenSnap = null; }
+            setPlayer(null);
+          }
+        }
         break;
       case 'clear':
         live.clear = typeof c.value === 'boolean' ? c.value : !live.clear;
@@ -1747,25 +1768,39 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     ok(res, { urls, remote, qr: await QRCode.toDataURL(remote, { margin: 1, width: 220 }) });
   }));
 
-  // volta para onde estava (se o sistema fechou há menos de 6 horas)
+  // Onde o culto estava quando o sistema fechou:
+  //  • caiu sozinho / atualização (o aplicativo religa na hora): o telão volta sozinho para o mesmo ponto
+  //  • fechou o aplicativo ou desligou o computador: o telão abre LIMPO; o painel mostra "Continuar de onde parou"
+  function restoreSnap(snap) {
+    live.serviceId = snap.serviceId ?? null;
+    if (snap.itemId && live.serviceId) handleCmd({ type: 'item', id: snap.itemId, index: snap.index || 0 });
+    else if (snap.kind === 'song' && snap.songId) handleCmd({ type: 'song', id: snap.songId, index: snap.index || 0 });
+    else if (snap.kind === 'bible' && snap.bible) { loadBible(snap.bible.book, snap.bible.chapter, 1); live.index = Math.min(snap.index || 0, live.slides.length - 1); }
+    if (live.slides.length) live.index = Math.min(snap.index || 0, live.slides.length - 1);
+    live.clear = !!snap.clear;
+    live.logo = !!snap.logo;
+    live.waiting = !!snap.waiting;
+    live.showBase = !!snap.showBase && !!live.base;
+    live.startCover = false;
+    if (live.player) live.player = { ...live.player, status: 'paused' };
+  }
   try {
     const snap = JSON.parse(repo.getSetting('live_snapshot', 'null'));
-    if (snap && Date.now() - (snap.at || 0) < 6 * 3600 * 1000) {
-      live.serviceId = snap.serviceId ?? null;
-      if (snap.itemId && live.serviceId) handleCmd({ type: 'item', id: snap.itemId, index: snap.index || 0 });
-      else if (snap.kind === 'song' && snap.songId) handleCmd({ type: 'song', id: snap.songId, index: snap.index || 0 });
-      else if (snap.kind === 'bible' && snap.bible) { loadBible(snap.bible.book, snap.bible.chapter, 1); live.index = Math.min(snap.index || 0, live.slides.length - 1); }
-      if (live.slides.length) live.index = Math.min(snap.index || 0, live.slides.length - 1);
-      live.clear = !!snap.clear;
-      live.logo = !!snap.logo;
-      live.waiting = !!snap.waiting;
-      live.showBase = !!snap.showBase && !!live.base;
+    const recent = snap && Date.now() - (snap.at || 0) < 12 * 3600 * 1000;
+    const hasContent = snap && (snap.itemId || snap.songId || snap.bible);
+    if (recent && hasContent && process.env.PROJECAO_RESTORE === '1') {
+      restoreSnap(snap);
       live.timing = { serviceStart: null, blockId: null, blockStart: null };
-      if (live.player) live.player = { ...live.player, status: 'paused' };
       if (live.title) console.log('  Voltando para onde estava: ' + live.title + ' (slide ' + (live.index + 1) + ')');
+    } else if (recent && hasContent) {
+      live.serviceId = snap.serviceId ?? null; // o painel abre no mesmo culto
+      const svcItem = snap.itemId && snap.serviceId ? repo.getService(snap.serviceId)?.items.find((x) => x.id === snap.itemId) : null;
+      const title = svcItem ? (svcItem.song_title || svcItem.title) : snap.songId ? repo.getSong(snap.songId)?.title : snap.bible ? refText(snap.bible.book, snap.bible.chapter) : '';
+      live.resume = { ...snap, title: title || 'o último item', slide: (snap.index || 0) + 1 };
+      console.log('  Telão começou limpo. No painel: "Continuar de onde parou" (' + live.resume.title + ')');
     }
   } catch (e) {
-    console.log('  Não deu para restaurar o ponto do culto:', e.message);
+    console.log('  Não deu para ler o ponto do culto:', e.message);
   }
 
   return new Promise((resolve) => {

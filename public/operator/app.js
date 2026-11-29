@@ -57,7 +57,26 @@ async function loadThemes() {
 socket.on('themes', loadThemes);
 
 // ---------------- Estado ao vivo ----------------
+// Sistema reaberto depois de fechar (ou o computador desligou): o telão começou limpo; oferece voltar ao ponto
+const resumeBar = document.createElement('div');
+resumeBar.className = 'resume-bar';
+resumeBar.hidden = true;
+document.body.appendChild(resumeBar);
+resumeBar.onclick = (e) => {
+  const a = e.target.closest('[data-r]')?.dataset.r;
+  if (a === 'go') { cmd({ type: 'resume' }); toast('Telão de volta de onde parou'); }
+  if (a === 'no') cmd({ type: 'resume-dismiss' });
+};
+function showResume(r) {
+  resumeBar.hidden = !r;
+  if (!r) return;
+  const when = r.at ? new Date(r.at).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const html = `<div class="rb-ic">↺</div><div class="rb-t"><b>O sistema foi fechado no meio da projeção</b><span>No telão estava: <b>${esc(r.title)}</b> · slide ${r.slide}${when ? ' · ' + when : ''}. O telão abriu limpo.</span></div>
+    <button class="btn sm primary" data-r="go">Continuar de onde parou</button><button class="btn sm" data-r="no">Começar do zero</button>`;
+  if (resumeBar.dataset.k !== html) { resumeBar.dataset.k = html; resumeBar.innerHTML = html; }
+}
 socket.on('state', (s) => {
+  showResume(s.resume);
   const prevItem = live?.itemId;
   const prevMode = live?.mode;
   live = s;

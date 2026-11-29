@@ -124,7 +124,7 @@ export function initOrganize(ctx) {
   $('lnChips').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) cmd({ type: 'screen-goto', index: +b.dataset.i }); };
   $('tmGo').onclick = () => {
     if (!getLive()?.timing?.serviceStart) { cmd({ type: 'timer', action: 'start' }); return toast('Culto iniciado · o tempo está contando'); }
-    if (confirm('Encerrar o culto? O tempo volta a zero.')) cmd({ type: 'timer', action: 'reset' });
+    if (confirm('Encerrar o culto?\n\nO tempo volta a zero e o telão fica só com a logo. A lista do culto continua salva.')) cmd({ type: 'timer', action: 'reset', endService: true });
   };
   socket.on('state', (s) => {
     $('logoBtn').classList.toggle('on', !!s.logo);

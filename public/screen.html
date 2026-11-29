@@ -29,20 +29,22 @@
   // ?embed = prévia no painel; sem embed = telão de verdade (o painel conta quantos telões estão abertos)
   const socket = io({ query: { role: embedded ? 'preview' : realView ? 'preview' : 'screen' } });
   // Telão que não cai: guarda o último estado e mostra de novo se a página recarregar sem servidor
+  // guardado só nesta janela (sessionStorage): se o servidor cair, o telão segura a imagem; janela nova começa limpa
   const SAVE = 'screen_last_state';
+  try { localStorage.removeItem(SAVE); } catch {}
   if (!embedded) {
     try {
-      const saved = JSON.parse(localStorage.getItem(SAVE) || 'null');
+      const saved = JSON.parse(sessionStorage.getItem(SAVE) || 'null');
       if (saved && Date.now() - saved.at < 12 * 3600e3) setTimeout(() => { if (!socket.connected) render({ ...saved.s, player: null }); }, 400);
     } catch {}
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
   // painel pediu para fechar o telão
-  socket.on('screen-close', () => { if (!embedded && !realView) { try { localStorage.removeItem(SAVE); } catch {} window.close(); } });
+  socket.on('screen-close', () => { if (!embedded && !realView) { try { sessionStorage.removeItem(SAVE); } catch {} window.close(); } });
   let saveT;
   socket.on('state', (s0) => {
     render(s0);
-    if (!embedded) { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SAVE, JSON.stringify({ at: Date.now(), s: s0 })); } catch {} }, 300); }
+    if (!embedded) { clearTimeout(saveT); saveT = setTimeout(() => { try { sessionStorage.setItem(SAVE, JSON.stringify({ at: Date.now(), s: s0 })); } catch {} }, 300); }
   });
   function render(s0) {
     // congelado: o telão continua mostrando o que estava no ar
