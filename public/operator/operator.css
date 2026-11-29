@@ -1829,3 +1829,42 @@ body.lib-preview #slideGrid { outline: 1px dashed rgba(var(--accent-rgb), .35); 
 .resume-bar .rb-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; color: var(--muted); }
 .resume-bar .rb-t > b { color: var(--text); font-size: 13.5px; }
 .resume-bar .btn.sm { white-space: nowrap; display: inline-flex; align-items: center; }
+
+/* ================= Recolher colunas (como a barra lateral do Claude) ================= */
+.side-tg { flex: none; width: 30px; height: 30px; margin-left: auto; display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
+.side-tg svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.side-tg:hover { background: var(--ds-hover); color: var(--text); }
+.col-title { align-items: center; }
+.col-title #svcCount { margin-left: auto; }
+.col-title .side-tg { margin-left: 6px; }
+#library { position: relative; }
+.src-tabs .side-tg.right { margin-left: auto; position: sticky; right: 0; background: var(--panel); }
+.rail .side-tg.right { margin: 0 0 8px; }
+.rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; }
+.rail[hidden] { display: none; }
+.rail button { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; font: 600 9.5px Inter, sans-serif; }
+.rail button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rail button:hover { background: var(--ds-hover); color: var(--text); }
+.rail button.on { color: var(--accent); }
+
+/* larguras com colunas recolhidas */
+body.left-min:not(.right-min) .cols { grid-template-columns: 64px minmax(0, 1fr) clamp(290px, 24vw, 400px) !important; }
+body.right-min:not(.left-min) .cols { grid-template-columns: clamp(230px, 18vw, 300px) minmax(0, 1fr) 60px !important; }
+body.left-min.right-min .cols { grid-template-columns: 64px minmax(0, 1fr) 60px !important; }
+.cols { transition: grid-template-columns .22s ease; }
+
+/* Projeção recolhida: só os ícones dos itens (clique e arraste continuam funcionando) */
+body.left-min #service .col-title { flex-direction: column; padding: 10px 0 6px; gap: 2px; }
+body.left-min #service .col-title h2 { font-size: 0; }
+body.left-min #service .col-title #svcCount { margin: 0; font-size: 10px; }
+body.left-min #service .col-title .side-tg { margin: 0; }
+body.left-min #service .panel-h, body.left-min #service .svc-tools, body.left-min #itemSelBar { display: none !important; }
+body.left-min #itemList { padding: 4px 6px 30px; -webkit-mask-image: none; mask-image: none; }
+body.left-min #itemList .item { justify-content: center; padding: 6px 0; min-height: 0; gap: 0; }
+body.left-min #itemList .item .info, body.left-min #itemList .item .x, body.left-min #itemList .item .acts { display: none !important; }
+body.left-min #itemList .item.block { height: 8px; min-height: 8px; padding: 0; margin: 6px 4px; border-radius: 4px; background: var(--bc); overflow: hidden; }
+body.left-min #itemList .item.block > * { display: none !important; }
+body.left-min #service .panel-f > * { display: none !important; }
+
+/* biblioteca recolhida: só a coluna de ícones */
+body.right-min #library > :not(.rail) { display: none !important; }

@@ -1648,5 +1648,54 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
   setInterval(sync, 700); // também quando o valor muda por código (busca automática, ajuda)
   sync();
 }
+// Recolher as colunas (como a barra lateral do Claude): mais espaço para a prévia e os trechos
+{
+  const RAIL = [
+    ['louvores', 'Louvores', '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
+    ['biblia', 'Bíblia', '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M12 6v7M9 9h6"/>'],
+    ['cartazes', 'Cartazes', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/>'],
+    ['midia', 'Mídia', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>'],
+    ['apresentacoes', 'Slides', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'],
+    ['avisos', 'Avisos', '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/>'],
+  ];
+  $('rightRail').innerHTML = RAIL.map(([k, t, svg]) => `<button data-rail="${k}" title="${t}"><svg viewBox="0 0 24 24">${svg}</svg><span>${t}</span></button>`).join('');
+  const apply = () => {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('cols') || '{}'); } catch {}
+    document.body.classList.toggle('left-min', !!st.left);
+    document.body.classList.toggle('right-min', !!st.right);
+    $('rightRail').hidden = !st.right;
+    // o botão fica no fim das abas (aberta) ou no topo da coluna de ícones (recolhida)
+    if (st.right) $('rightRail').prepend($('rightTg')); else $('srcTabs').append($('rightTg'));
+    $('leftTg').title = st.left ? 'Abrir a Projeção' : 'Recolher a Projeção (fica só a lista de ícones)';
+    $('rightTg').title = st.right ? 'Abrir a biblioteca' : 'Recolher a biblioteca (Louvores, Bíblia, Mídia…)';
+    $('rightRail').querySelectorAll('[data-rail]').forEach((b) => b.classList.toggle('on', $('srcTabs').querySelector(`[data-src="${b.dataset.rail}"]`)?.classList.contains('on')));
+  };
+  const flip = (side, val) => {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('cols') || '{}'); } catch {}
+    st[side] = val ?? !st[side];
+    try { localStorage.setItem('cols', JSON.stringify(st)); } catch {}
+    apply();
+    dispatchEvent(new Event('resize'));
+  };
+  $('leftTg').onclick = () => flip('left');
+  $('rightTg').onclick = () => flip('right');
+  $('rightRail').onclick = (e) => {
+    const b = e.target.closest('[data-rail]');
+    if (!b) return;
+    flip('right', false);
+    $('srcTabs').querySelector(`[data-src="${b.dataset.rail}"]`)?.click();
+  };
+  // coluna recolhida: clicar num ícone da Projeção funciona igual; dois cliques no título reabrem
+  document.querySelector('.left-col').addEventListener('dblclick', (e) => { if (document.body.classList.contains('left-min') && e.target.closest('.col-title')) flip('left', false); });
+  // Ctrl+Shift+← / → recolhe/abre as colunas
+  document.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey || !e.shiftKey || e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); flip('left'); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); flip('right'); }
+  });
+  apply();
+}
 initQr({ api, cmd, toast, getService: () => service, openService });
 initHelp();
