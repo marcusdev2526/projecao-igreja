@@ -53,11 +53,17 @@ function fanfare(c, out, t, vol) {
 
 let playing = null;
 // startIn: quantos ms faltam para o começo (negativo = já começou); intro: tem logo + 3, 2, 1
-export function playDrawSound({ startIn, intro, introLogo, introTotal, dur, volume = 0.9 }) {
+export function playDrawSound(opts) {
   stopDrawSound();
   const c = ac();
   if (c.state === 'suspended') c.resume().catch(() => {});
-  NOISE ||= noiseBuffer(c);
+  const { out, end, startIn } = scheduleDrawSound(c, opts);
+  playing = { out };
+  setTimeout(() => { try { out.disconnect(); } catch {} }, Math.max(0, startIn + end + 3500));
+}
+// Agenda todos os sons num contexto de áudio (o do telão, ou um OfflineAudioContext para gravar)
+export function scheduleDrawSound(c, { startIn, intro, introLogo, introTotal, dur, volume = 0.9 }) {
+  if (!NOISE || NOISE.sampleRate !== c.sampleRate || c !== ctx) NOISE = noiseBuffer(c);
   const out = c.createGain(); out.gain.value = volume;
   const comp = c.createDynamicsCompressor(); out.connect(comp).connect(c.destination);
   const t0 = c.currentTime + startIn / 1000; // começo (no relógio do áudio)
@@ -80,8 +86,7 @@ export function playDrawSound({ startIn, intro, introLogo, introTotal, dur, volu
   }
   const tr = at(end);
   if (ok(tr)) { tom(c, out, tr, 55, 1); crash(c, out, tr, 0.5); fanfare(c, out, tr + 0.05, 0.11); }
-  playing = { out, until: tr + 3 };
-  setTimeout(() => { try { out.disconnect(); } catch {} }, Math.max(0, startIn + end + 3500));
+  return { out, end, startIn };
 }
 export function stopDrawSound() {
   const p = playing;
