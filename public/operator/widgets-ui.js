@@ -82,6 +82,9 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
   function paintDraw() {
     const all = parseNames($('drNames').value, { unique: $('drUnique').checked });
     const p = pool();
+    const none = all.length && !p.length;
+    $('drGo').disabled = !!none;
+    $('drGo').textContent = none ? 'Todos já foram sorteados' : st.winners.length ? 'Sortear de novo' : 'Sortear agora!';
     $('drCount').textContent = `${all.length} ${all.length === 1 ? 'nome' : 'nomes'}${p.length !== all.length ? ` · ${p.length} ainda concorrendo` : ''}`;
     $('drHist').innerHTML = st.winners.length
       ? `<div class="sub-h">Ganhadores <a href="#" class="link" id="drClear">limpar</a></div>` + st.winners.map((w, i) => `<div><b>${i + 1}º</b> ${esc(w.name)}${w.prize ? ` <span class="muted">· ${esc(w.prize)}</span>` : ''}</div>`).join('')
@@ -97,6 +100,16 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
     while (out.size < n) out.add(list[rnd(list.length)]);
     return [...out];
   };
+  // nomes para a roleta: sem o ganhador, misturados; se forem poucos, repete para girar bonito
+  const rollNames = (all, winner) => {
+    let base = all.filter((n) => n !== winner);
+    if (!base.length) base = ['…'];
+    const out = [];
+    while (out.length < Math.min(60, Math.max(12, base.length))) out.push(base[rnd(base.length)]);
+    for (let i = 1; i < out.length; i++) if (out[i] === out[i - 1] && base.length > 1) out[i] = base[(base.indexOf(out[i]) + 1) % base.length];
+    out.push(winner);
+    return out;
+  };
   const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
   const base = () => ({ type: 'draw', title: $('drTitle').value.trim() || 'Sorteio', prize: $('drPrize').value.trim(), past: st.winners.map((w) => w.name) });
   $('drShow').onclick = () => {
@@ -110,8 +123,9 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
     const p = pool();
     if (p.length < 1) return toast(st.winners.length ? 'Todos já ganharam. Desmarque “Quem ganhar sai da lista” ou limpe os ganhadores.' : 'Cole os nomes dos participantes');
     const winner = p[rnd(p.length)]; // sorteio justo (gerador criptográfico do navegador)
-    const names = sample(p.length > 1 ? p.filter((n) => n !== winner) : p);
-    names.push(winner);
+    // a roleta mostra todos os nomes (até quem já ganhou), para girar de verdade mesmo quando sobram poucos
+    const all = parseNames($('drNames').value, { unique: $('drUnique').checked });
+    const names = rollNames(all, winner);
     const dur = +$('drDur').value || 7000;
     const intro = $('drIntro').checked;
     cmd({ type: 'widget', widget: { ...base(), phase: 'spin', intro, sound: $('drSound').checked, count: p.length, names, winner, dur, spins: Math.round(dur / 55), seed: rnd(1000) } });
@@ -121,7 +135,6 @@ export function initWidgets({ cmd, toast, esc, socket, api, getService, openServ
     setTimeout(() => {
       busy = false;
       $('drGo').disabled = false;
-      $('drGo').textContent = 'Sortear de novo';
       $('drWinName').textContent = winner;
       st.winners.push({ name: winner, prize: $('drPrize').value.trim() });
       save();

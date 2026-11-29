@@ -639,7 +639,7 @@ function renderSlides() {
       <div class="dc-info"><b>${esc(j.title || 'Sorteio')}</b>${j.prize ? `<span>${esc(j.prize)}</span>` : ''}<em>${left} concorrendo${(j.winners || []).length ? ` · já sorteados: ${(j.winners || []).map(esc).join(', ')}` : ''}</em></div>
       <div class="dc-acts">
         <button class="btn ${onAir ? '' : 'primary'}" data-draw="show">${onAir ? 'No telão ✓' : '1 · Mostrar no telão'}</button>
-        <button class="btn primary big" data-draw="run" ${left ? '' : 'disabled'}>▶ ${onAir ? '' : '2 · '}Sortear${(j.winners || []).length ? ' o próximo' : ''}</button>
+        <button class="btn primary big" data-draw="run" ${left ? '' : 'disabled'}>${left ? `▶ ${onAir ? '' : '2 · '}Sortear${(j.winners || []).length ? ' o próximo' : ''}` : 'Todos já foram sorteados'}</button>
         <button class="btn" data-draw="edit">Editar nomes e prêmio</button>
       </div>
       <p class="muted small">Dica: com o sorteio no telão, a tecla → (Próximo) também sorteia.</p>

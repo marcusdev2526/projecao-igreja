@@ -403,9 +403,15 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const pool = drawPool(j);
     if (!pool.length) return false;
     const winner = pool[crypto.randomInt(pool.length)];
-    const others = pool.filter((n) => n !== winner);
+    // a roleta mostra todos os nomes (até quem já ganhou): gira de verdade mesmo quando sobram poucos
+    const all = (j.names || []).map((x) => String(x).slice(0, 80)).filter((n) => n && n !== winner);
+    const base = all.length ? all : ['…'];
     const names = [];
-    while (names.length < Math.min(60, others.length)) { const n = others[crypto.randomInt(others.length)]; if (!names.includes(n)) names.push(n); }
+    while (names.length < Math.min(60, Math.max(12, base.length))) {
+      let n = base[crypto.randomInt(base.length)];
+      if (n === names[names.length - 1] && base.length > 1) n = base[(base.indexOf(n) + 1) % base.length];
+      names.push(n);
+    }
     names.push(winner);
     const dur = Math.max(3000, Math.min(15000, +j.dur || 7000));
     live.slides = [{ ...live.slides[0], widget: cleanWidget({ type: 'draw', phase: 'spin', intro: j.intro !== false, sound: j.sound !== false, title: j.title || 'Sorteio', prize: j.prize || '', count: pool.length, names, winner, dur, spins: Math.round(dur / 55), seed: crypto.randomInt(1000), past: j.winners || [] }) }];
