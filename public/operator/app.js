@@ -1559,5 +1559,30 @@ initOrganize({ api, cmd, toast, esc, socket, getService: () => service, openServ
 initExtras({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live });
 MEDIA = initMedia({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live, selectItem: (id) => selectItem(id) });
 initBibleView({ api, cmd, toast, esc, getLive: () => live, getService: () => service, openService, loadVersions, onState: (fn) => socket.on('state', fn) });
+// "×" para apagar a busca de uma vez (biblioteca, mídia e Bíblia)
+for (const id of ['search', 'mediaSearch', 'bvQ']) {
+  const inp = $(id);
+  if (!inp) continue;
+  const wrap = document.createElement('div');
+  wrap.className = 'q-wrap';
+  const cs = getComputedStyle(inp);
+  wrap.style.margin = cs.margin;
+  inp.style.margin = '0';
+  inp.parentNode.insertBefore(wrap, inp);
+  wrap.appendChild(inp);
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'q-x';
+  x.title = 'Apagar a busca (Esc)';
+  x.setAttribute('aria-label', 'Apagar a busca');
+  x.textContent = '×';
+  wrap.appendChild(x);
+  const sync = () => wrap.classList.toggle('has', !!inp.value);
+  inp.addEventListener('input', sync);
+  x.onclick = () => { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); sync(); inp.focus(); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inp.value) { e.preventDefault(); e.stopPropagation(); x.click(); } });
+  setInterval(sync, 700); // também quando o valor muda por código (busca automática, ajuda)
+  sync();
+}
 initQr({ api, cmd, toast, getService: () => service, openService });
 initHelp();

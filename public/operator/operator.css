@@ -1778,3 +1778,10 @@ body.screen-nav .cmdbar .cb.next { background: #3fb6ea !important; border-color:
 .tm-go.on:hover span::before { content: 'Encerrar · '; }
 @keyframes tm-rec { 50% { opacity: .35; } }
 body.light .tm-go.on { background: #fff; }
+/* × para apagar a busca */
+.q-wrap { position: relative; display: block; }
+.q-wrap > input { width: 100%; box-sizing: border-box; padding-right: 34px; }
+.q-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ds-hover, rgba(255,255,255,.08)); color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; display: none; align-items: center; justify-content: center; padding: 0 0 2px; }
+.q-wrap.has .q-x { display: inline-flex; }
+.q-x:hover { color: var(--text); background: rgba(255,255,255,.16); }
+body.light .q-x:hover { background: rgba(0,0,0,.1); }
