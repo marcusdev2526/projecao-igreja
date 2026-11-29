@@ -1555,6 +1555,11 @@ loadThemes();
 loadVersions();
 loadAi();
 setTimeout(() => checkUpdate({ silent: true }), 4000);
+// procura de novo sozinho a cada 10 minutos e quando você volta para a janela (no máximo 1 vez a cada 2 min)
+let lastUpCheck = Date.now();
+const upTick = () => { if (Date.now() - lastUpCheck < 120000) return; lastUpCheck = Date.now(); checkUpdate({ silent: true }); };
+setInterval(() => { lastUpCheck = 0; upTick(); }, 10 * 60000);
+addEventListener('focus', upTick);
 initOrganize({ api, cmd, toast, esc, socket, getService: () => service, openService, loadServices, getLive: () => live, renderItems: () => service && renderItems(), BLOCK_COLORS });
 initExtras({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live });
 MEDIA = initMedia({ api, cmd, toast, esc, socket, getService: () => service, openService, getLive: () => live, selectItem: (id) => selectItem(id) });
