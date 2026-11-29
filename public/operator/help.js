@@ -282,6 +282,7 @@ const WHAT = [
   ['#addTextBtn', 'Aviso', 'Texto livre que entra no culto.'],
   ['#prepGo', 'Jogar no telão', 'Solta o que foi preparado (Enter). Vídeo e playback já tocam.'],
   ['#prepPreview', 'Preparado', 'O que você está preparando com o telão congelado.'],
+  ['#liveNav', 'Telão congelado', 'Passa os trechos do que está no telão enquanto você prepara outra coisa. Na Bíblia, passe o mouse na referência para abrir a mini Bíblia e trocar o versículo no telão.'],
   ['#tmGo', 'Iniciar culto', 'Começa a contar o tempo do culto e de cada bloco. Durante o culto mostra o tempo; clique para encerrar.'],
   ['#helpBtn', 'Ajuda', 'Passo a passo animado de cada parte do sistema (F1).'],
   ['.col-title', 'Projeção', 'A ordem do culto.'],

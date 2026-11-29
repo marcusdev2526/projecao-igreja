@@ -344,6 +344,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       index: live.index,
       title: live.title,
       itemId: live.itemId,
+      bible: live.kind === 'bible' ? live.bible : null,
       mode: live.mode,
       themeId: live.themeId,
       themeDef: themeDef(live.themeId),
@@ -649,6 +650,18 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       case 'screen-goto':
         if (snapNavigable()) moveSnap(+c.index || 0);
         break;
+      case 'screen-bible': {
+        // mini Bíblia do telão congelado: troca o capítulo/versículo NO TELÃO sem mexer no que está sendo preparado
+        const sn = live.screenSnap;
+        if (!live.frozen || live.rehearsal || !sn) break;
+        const book = +c.book, chapter = +c.chapter, verse = +c.verse || 1;
+        const slides = bibleSlides(book, chapter);
+        if (!slides.length) break;
+        const i = Math.max(0, slides.findIndex((x) => x.verses?.some((v) => v.n === verse)));
+        Object.assign(sn, { slides, index: i, slide: slides[i], title: refText(book, chapter), itemId: `biblia:${book}:${chapter}`, bible: { book, chapter }, clear: false, logo: false, waiting: false, showBase: false, black: false, player: null });
+        pushHistory(book, chapter, verse);
+        break;
+      }
       case 'prep-next':
         if (live.index < live.slides.length - 1) live.index++;
         break;

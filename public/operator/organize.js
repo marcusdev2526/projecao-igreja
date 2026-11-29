@@ -1,5 +1,6 @@
 // Organização do culto: barra de comando, blocos com tempo, cronômetro, biblioteca recolhível,
 import { askText } from '/operator/ask.js';
+import { BOOKS, parseRef, bookName } from '/shared/bible.js';
 // novo culto a partir de modelo, igreja/tela de espera e backup.
 
 export function initOrganize(ctx) {
@@ -57,6 +58,69 @@ export function initOrganize(ctx) {
   setInterval(tick, 1000);
   $('lnPrev').onclick = () => cmd({ type: 'prev' });
   $('lnNext').onclick = () => cmd({ type: 'next' });
+  // ---------- Mini Bíblia do telão congelado ----------
+  // Com o telão congelado na Bíblia: passe o mouse na referência (ex.: JOÃO 3:23-24) e troque livro, capítulo e
+  // versículo DO TELÃO sem sair do que você está preparando.
+  const mb = document.createElement('div');
+  mb.className = 'mini-bible';
+  mb.hidden = true;
+  mb.innerHTML = `<div class="mbb-h"><b>Bíblia no telão</b><input class="mbb-q" placeholder="jo 3 16 e Enter" autocomplete="off"><span class="muted small">Clique no versículo: vai direto para o telão</span></div>
+    <div class="mbb-cols"><div class="mbb-books"></div><div class="mbb-chaps"></div><div class="mbb-verses"></div></div>`;
+  document.body.appendChild(mb);
+  const mbb = { book: 1, chapter: 1, cur: null, chapters: 0, hideT: 0 };
+  mb.querySelector('.mbb-books').innerHTML = BOOKS.map((b) => `<button class="g-${b.group}" data-b="${b.n}" title="${b.pt}">${b.short}</button>`).join('');
+  async function mbLoad(book, chapter, scrollTo) {
+    mbb.book = book; mbb.chapter = chapter;
+    mb.querySelectorAll('.mbb-books button').forEach((x) => x.classList.toggle('on', +x.dataset.b === book));
+    mb.querySelector('.mbb-books .on')?.scrollIntoView({ block: 'nearest' });
+    const r = await api(`/api/bible/chapter?book=${book}&chapter=${chapter}`).catch(() => ({ verses: [], chapters: 0 }));
+    mbb.chapters = r.chapters || 0;
+    mb.querySelector('.mbb-chaps').innerHTML = `<div class="mbb-t">${esc(bookName(book))}</div>` + Array.from({ length: mbb.chapters }, (_, i) => `<button data-c="${i + 1}" class="${i + 1 === chapter ? 'on' : ''}">${i + 1}</button>`).join('');
+    const sc = getLive()?.screen;
+    const onScreen = sc?.bible && sc.bible.book === book && sc.bible.chapter === chapter ? (sc.slides[sc.index]?.name || '').match(/:(\d+)(?:-(\d+))?/) : null;
+    const [a1, a2] = onScreen ? [+onScreen[1], +(onScreen[2] || onScreen[1])] : [0, 0];
+    mb.querySelector('.mbb-verses').innerHTML = `<div class="mbb-t">${esc(bookName(book))} ${chapter}</div>` + (r.verses || []).map((v) => `<button data-v="${v.verse}" class="${v.verse >= a1 && v.verse <= a2 ? 'on' : ''}"><b>${v.verse}</b>${esc(v.text)}</button>`).join('');
+    (mb.querySelector('.mbb-verses .on') || (scrollTo && mb.querySelector(`.mbb-verses [data-v="${scrollTo}"]`)))?.scrollIntoView({ block: 'center' });
+    mb.querySelector('.mbb-chaps .on')?.scrollIntoView({ block: 'nearest' });
+  }
+  function mbShow() {
+    const sc = getLive()?.screen;
+    if (!getLive()?.frozen || !sc?.bible) return;
+    clearTimeout(mbb.hideT);
+    if (!mb.hidden) return;
+    const r = $('liveNav').getBoundingClientRect();
+    mb.style.left = Math.max(8, Math.min(innerWidth - 780, r.left)) + 'px';
+    mb.style.top = r.bottom + 6 + 'px';
+    mb.style.maxHeight = Math.max(260, innerHeight - r.bottom - 20) + 'px';
+    mb.hidden = false;
+    mbLoad(sc.bible.book, sc.bible.chapter);
+  }
+  const mbHideSoon = () => { clearTimeout(mbb.hideT); mbb.hideT = setTimeout(() => { if (document.activeElement !== mb.querySelector('.mbb-q')) mb.hidden = true; }, 450); };
+  $('liveNav').querySelector('.ln-cur').addEventListener('mouseenter', mbShow);
+  $('liveNav').querySelector('.ln-cur').addEventListener('click', () => (mb.hidden ? mbShow() : (mb.hidden = true)));
+  $('liveNav').querySelector('.ln-cur').addEventListener('mouseleave', mbHideSoon);
+  mb.addEventListener('mouseenter', () => clearTimeout(mbb.hideT));
+  mb.addEventListener('mouseleave', mbHideSoon);
+  document.addEventListener('pointerdown', (e) => { if (!mb.hidden && !mb.contains(e.target) && !e.target.closest('#liveNav .ln-cur')) mb.hidden = true; });
+  mb.addEventListener('keydown', (e) => { if (e.key === 'Escape') { mb.hidden = true; e.stopPropagation(); } });
+  mb.onclick = (e) => {
+    const bk = e.target.closest('[data-b]');
+    if (bk) return mbLoad(+bk.dataset.b, 1);
+    const ch = e.target.closest('[data-c]');
+    if (ch) return mbLoad(mbb.book, +ch.dataset.c);
+    const v = e.target.closest('[data-v]');
+    if (v) { cmd({ type: 'screen-bible', book: mbb.book, chapter: mbb.chapter, verse: +v.dataset.v }); setTimeout(() => mbLoad(mbb.book, mbb.chapter), 250); }
+  };
+  mb.querySelector('.mbb-q').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const r = parseRef(e.target.value);
+    if (!r) return toast('Não entendi a referência. Ex.: jo 3 16, sl 23, 1co 13 4');
+    cmd({ type: 'screen-bible', book: r.book, chapter: r.chapter, verse: r.verse || 1 });
+    e.target.value = '';
+    setTimeout(() => mbLoad(r.book, r.chapter, r.verse), 250);
+  });
+  // o telão saiu da Bíblia ou descongelou: fecha
+  socket.on('state', (s) => { if (!mb.hidden && !(s.frozen && s.screen?.bible)) mb.hidden = true; });
   $('lnChips').onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) cmd({ type: 'screen-goto', index: +b.dataset.i }); };
   $('tmGo').onclick = () => {
     if (!getLive()?.timing?.serviceStart) { cmd({ type: 'timer', action: 'start' }); return toast('Culto iniciado · o tempo está contando'); }
@@ -82,6 +146,8 @@ export function initOrganize(ctx) {
     if (sc) {
       const cur = sc.slides[sc.index] || {};
       $('lnName').textContent = (cur.name || '') + (cur.parts > 1 && cur.kind !== 'bible' ? ` ${cur.part}/${cur.parts}` : '');
+      $('liveNav').classList.toggle('has-mb', !!sc.bible);
+      $('liveNav').querySelector('.ln-cur').title = sc.bible ? 'Passe o mouse (ou clique) para abrir a mini Bíblia e trocar o versículo no telão' : '';
       $('lnText').textContent = (cur.preview || '').replace(/[\^*~_]/g, '');
       $('lnPos').textContent = `${sc.index + 1}/${sc.total}`;
       $('lnPrev').disabled = sc.index <= 0;
