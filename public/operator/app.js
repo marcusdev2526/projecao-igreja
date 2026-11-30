@@ -14,6 +14,8 @@ import { autoKeywords, chunksOf, markChunk, wordFreq, applyChunks, missingTransl
 import { askText } from '/operator/ask.js';
 import { initQr } from '/operator/qr.js';
 import { initWidgets } from '/operator/widgets-ui.js';
+import { initStudio } from '/operator/studio.js';
+import { initScreens } from '/operator/screens.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -824,6 +826,7 @@ function renderThemeGallery() {
     card.onclick = (e) => {
       if (e.target.closest('.edit')) {
         e.stopPropagation();
+        if (th.custom && th.bg?.type === 'design') { $('themes').close(); return STUDIO.openStudio(th); }
         const base = th.custom ? th : { ...newCustomTheme(), name: th.name + ' (cópia)', bg: { ...newCustomTheme().bg, type: th.id === 'simples' ? 'color' : 'anim', anim: th.id, color: '#000000' } };
         return openThemeEditor(base);
       }
@@ -1609,6 +1612,7 @@ function updateThemeForm() {
     o.textContent = ['text.size', 'text.kwSize', 'bg.dim', 'bg.speed', 'bg.mint'].includes(o.dataset.o) ? v + '%' : v + 'px';
   });
   document.querySelectorAll('#teSample button').forEach((b) => b.classList.toggle('on', +b.dataset.v === teSample));
+  if (type === 'design') { teDraft.bg.layers ||= []; $('teDzInfo').textContent = teDraft.bg.layers.length ? teDraft.bg.layers.length + ' camada(s) · ajuste cores, mistura e movimento no Estúdio' : 'Ainda sem camadas: abra o Estúdio e escolha um modelo'; }
   teStage.setTheme('preview', { ...teDraft, name: $('teName').value });
   teStage.show(slideHTML(TE_SAMPLES[teSample], teSample === 0 ? 'pt' : 'pt-en', { style: teDraft?.text?.simple ? 'simples' : 'arte' }), { animate: false });
 }
@@ -1857,6 +1861,10 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
 }
 initQr({ api, cmd, toast, getService: () => service, openService });
 initWidgets({ cmd, toast, esc, socket, api, getService: () => service, openService });
+const STUDIO = initStudio({ api, cmd, toast, esc, getLive: () => live, loadThemes, openThemeEditor: (t) => openThemeEditor(t) });
+initScreens({ api, toast, esc, socket, getLive: () => live, openStudio: (t) => STUDIO.openStudio(t) });
+$('newDesignBtn').onclick = () => { $('themes').close(); STUDIO.openStudio(); };
+$('teDzOpen').onclick = () => STUDIO.openStudio({ ...teDraft, name: $('teName').value }, { onDone: (layers, ar) => { teDraft.bg.layers = layers; if (ar) teDraft.ar = ar; teStage.themeKey = null; updateThemeForm(); } });
 initHelp();
 
 // Barra de cima sempre inteira: se não couber, vai escondendo os textos (ícones continuam, com dica ao passar o mouse)

@@ -316,6 +316,34 @@ ipcMain.handle('telao:set', (_e, target) => {
   return displaysInfo();
 });
 
+// Telas extras (saídas com recortes): uma janela em tela cheia por saída, no monitor escolhido
+const outs = new Map();
+ipcMain.handle('output:open', (_e, id, monitor) => {
+  id = String(id || '').replace(/[^\w-]/g, '').slice(0, 40);
+  if (!id) return null;
+  const all = screen.getAllDisplays();
+  const pd = panelDisplay();
+  const td = tel && !tel.isDestroyed() ? screen.getDisplayMatching(tel.getBounds()) : null;
+  let d = all.find((x) => String(x.id) === String(monitor));
+  if (!d) d = all.find((x) => x.id !== pd.id && (!td || x.id !== td.id)) || null;
+  const n = d ? all.indexOf(d) + 1 : 0;
+  let w = outs.get(id);
+  if (w && !w.isDestroyed()) {
+    if (d) { w.setFullScreen(false); w.setBounds(d.bounds); setTimeout(() => w.setFullScreen(true), 400); }
+    w.show();
+    return { where: d ? 'Monitor ' + n : 'janela' };
+  }
+  const at = d && d.id !== pd.id ? { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, fullscreen: true } : { width: 960, height: 540 };
+  w = new BrowserWindow({ ...at, show: false, title: 'Tela extra · Projeção ADPC', icon: ICON, autoHideMenuBar: true, backgroundColor: '#000', webPreferences: { ...SAFE, backgroundThrottling: false } });
+  lock(w);
+  outs.set(id, w);
+  w.on('closed', () => outs.delete(id));
+  w.once('ready-to-show', () => { w.show(); panel?.focus(); });
+  w.loadURL(BASE + '/output.html?id=' + encodeURIComponent(id));
+  return { where: d && d.id !== pd.id ? 'Monitor ' + n : 'janela (só há o monitor do painel)' };
+});
+ipcMain.handle('output:close', (_e, id) => { const w = outs.get(String(id)); if (w && !w.isDestroyed()) w.close(); return true; });
+
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   migrateOldData();

@@ -753,3 +753,7 @@
 .lyric-simple.long .verse { font-size: calc(74px * var(--fs, 1)); }
 .lyric-simple.mode-bi .verse { font-size: calc(76px * var(--fs, 1)); }
 .lyric-simple .verse2 { font-size: 46px; }
+
+/* Design animado (camadas com mistura) */
+.stage .bg .design-bg { position: absolute; inset: 0; isolation: isolate; background: #000; overflow: hidden; }
+.design-bg .dz-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

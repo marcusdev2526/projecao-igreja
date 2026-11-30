@@ -44,6 +44,7 @@ const sine = (w, y, amp, period) => {
 };
 
 import { SCENE_THEMES } from './scenes.js';
+import { mountDesign } from './designs.js';
 export const THEME_CATS = { cenas: 'Cenas ilustradas', minimalista: 'Minimalistas', tipografico: 'Tipográficos · variações de letra', expressivo: 'Expressivos', datas: 'Datas especiais' };
 
 export const THEMES = [
@@ -324,7 +325,11 @@ export function applyCustomTheme(stage, def) {
   const bgEl = el.querySelector('.bg');
   bgEl.removeAttribute('style');
   bgEl.classList.remove('mo-zoom');
-  if (bg.type === 'anim') {
+  if (bg.type === 'design') {
+    el.classList.add('theme-custom');
+    bgEl.innerHTML = '<div class="design-bg"></div>';
+    bgEl._design = mountDesign(bgEl.firstChild, bg.layers || [], { live: el.dataset.live === '1' });
+  } else if (bg.type === 'anim') {
     const base = themeById(bg.anim);
     el.classList.add('theme-' + base.id);
     bgEl.innerHTML = base.bg();
@@ -365,6 +370,8 @@ export function applyCustomTheme(stage, def) {
 
 // Limpa o que um tema personalizado colocou no palco
 export function resetTheme(stage) {
+  const bgd = stage.querySelector('.bg');
+  if (bgd?._design) { bgd._design.destroy(); bgd._design = null; }
   [...stage.classList].filter((c) => c.startsWith('theme-') || c.startsWith('tr-')).forEach((c) => stage.classList.remove(c));
   ['--fg', '--sub', '--kw-font', '--plain-font', '--serif-font', '--kw-case', '--glow', '--fs', '--kws'].forEach((k) => stage.style.removeProperty(k));
   stage.querySelector('.dim').style.background = '';

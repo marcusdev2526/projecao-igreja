@@ -197,6 +197,7 @@ export function createStage(container, { live = false } = {}) {
   container.classList.add('stage-host');
   const stage = document.createElement('div');
   stage.className = 'stage';
+  stage.dataset.live = live ? '1' : '0';
   stage.innerHTML = '<div class="bg"></div><div class="dim"></div><div class="layers"></div><div class="logo"></div><div class="mark"></div><div class="black"></div>';
   container.appendChild(stage);
   // a fonte da letra chega depois: mede de novo para não cortar
@@ -209,7 +210,7 @@ export function createStage(container, { live = false } = {}) {
     resize() {
       const w = container.clientWidth;
       const h = container.clientHeight || (w * 9) / 16;
-      const W = Math.round(Math.min(3840, Math.max(540, (1080 * w) / h)));
+      const W = Math.round(Math.min(7680, Math.max(540, (1080 * w) / h)));
       if (api.width !== W) {
         api.width = W;
         stage.style.width = W + 'px';

@@ -22,6 +22,11 @@
   #tgrid .tg-c { position: absolute; width: 60px; height: 60px; border: 0 solid #ffcc00; }
   #tgrid .tl { left: 12px; top: 12px; border-width: 6px 0 0 6px; } #tgrid .tr { right: 12px; top: 12px; border-width: 6px 6px 0 0; }
   #tgrid .bl { left: 12px; bottom: 12px; border-width: 0 0 6px 6px; } #tgrid .br { right: 12px; bottom: 12px; border-width: 0 6px 6px 0; }
+  /* tela extra (saída): camadas escondidas */
+  body.h-bg .stage .bg, body.h-bg .stage .dim { visibility: hidden; }
+  body.h-letra .stage .content-layer:not(:has(.media-full)) { visibility: hidden; }
+  body.h-midia .stage .content-layer:has(.media-full) { visibility: hidden; }
+  body.h-logo .stage .logo, body.h-logo .stage .mark { visibility: hidden; }
   .v-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
 </style>
 </head>
@@ -34,14 +39,19 @@
   import { themeById } from '/shared/themes.js';
   import { tickWidgets, INTRO, INTRO_LOGO } from '/shared/widgets.js';
   import { playDrawSound, stopDrawSound } from '/shared/drawsound.js';
-  const embedded = new URLSearchParams(location.search).has('embed');
+  const QS = new URLSearchParams(location.search);
+  // ?out = recorte de uma tela extra (saída): sem avisos, sem atalhos; ?snd = este recorte toca o som
+  const outSlice = QS.has('out');
+  const sndOut = outSlice && QS.has('snd');
+  (QS.get('hide') || '').split(',').filter(Boolean).forEach((k) => document.body.classList.add('h-' + k));
+  const embedded = QS.has('embed') || outSlice;
   // ?real = mostra o que está preparado (ignora o congelamento) — usado no monitor "Preparado" do painel
   const realView = new URLSearchParams(location.search).has('real');
   if (embedded) document.body.classList.add('embedded');
   const stage = createStage(document.getElementById('host'), { live: true });
   let lastKey = '';
   // ?embed = prévia no painel; sem embed = telão de verdade (o painel conta quantos telões estão abertos)
-  const socket = io({ query: { role: embedded ? 'preview' : realView ? 'preview' : 'screen' } });
+  const socket = io({ query: { role: sndOut ? 'screen' : embedded ? 'preview' : realView ? 'preview' : 'screen' } });
   // Telão que não cai: guarda o último estado e mostra de novo se a página recarregar sem servidor
   // guardado só nesta janela (sessionStorage): se o servidor cair, o telão segura a imagem; janela nova começa limpa
   const SAVE = 'screen_last_state';
@@ -77,10 +87,10 @@
       stage.el.style.setProperty('--safe-x', String(Math.max(0, safe - 0.04)));
       requestAnimationFrame(() => stage.el.querySelectorAll('.content-layer').forEach(fit));
     }
-    showGrid(!!s.testGrid && !realView, safe);
+    showGrid(!!s.testGrid && !realView && !outSlice, safe);
     // som do sorteio: só no telão de verdade (as prévias do painel ficam mudas)
     const dw = s.slide?.kind === 'widget' && s.slide.widget?.type === 'draw' ? s.slide.widget : null;
-    if (!embedded && !realView) {
+    if ((!embedded || sndOut) && !realView) {
       if (dw?.phase === 'spin' && dw.sound !== false && dw.startedAt !== lastSpin) {
         lastSpin = dw.startedAt;
         const startIn = dw.startedAt - (Date.now() + skew);
@@ -143,7 +153,7 @@
   let isFrameLive = false;
   try { isFrameLive = embedded && window.frameElement?.id === 'livePreview'; } catch {}
   let screensOpen = 1;
-  const isMaster = () => !embedded || (isFrameLive && screensOpen === 0);
+  const isMaster = () => !embedded || sndOut || (isFrameLive && screensOpen === 0);
   const IS_APP = /Electron/i.test(navigator.userAgent);
   // Prévias do painel com o telão aberto: NÃO tocam o vídeo junto (vídeo 4K decodificado 3 vezes ao mesmo tempo
   // travava tudo). Mostram um quadro parado do vídeo; quem toca, com som e qualidade original, é só o telão.
@@ -220,7 +230,7 @@
     if (p.type === 'video' && !aud.paused) fadeOut(aud);
     pState = { ...p, el };
     if (!el) return;
-    if (p.type === 'video' && embedded && !isMaster()) { stillify(el); return; }
+    if (p.type === 'video' && embedded && !isMaster() && !outSlice) { stillify(el); return; }
     unstill(el);
     el.muted = !isMaster();
     el.volume = p.volume ?? 1;

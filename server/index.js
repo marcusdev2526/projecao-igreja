@@ -1023,13 +1023,16 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const guard = (fn) => (...a) => { if (allowed()) fn(...a); else socket.emit('auth', { control: false, hasPin: sec.hasPin() }); };
     // Fechar o telão pelo painel (as janelas do telão se fecham sozinhas)
     socket.on('screen-close', guard(() => { for (const so of io.sockets.sockets.values()) if (so.data.role === 'screen') so.emit('screen-close'); }));
+    // Telas extras (saídas com recortes): identificar e fechar
+    socket.on('output-identify', guard((id) => io.emit('output-identify', String(id || ''))));
+    socket.on('output-close', guard((id) => io.emit('output-close', String(id || ''))));
     socket.emit('state', publicState());
     socket.emit('en-queue', [...enQueue]);
     // O telão avisa o tempo do vídeo/áudio e quando terminou
     socket.on('player-time', guard((t) => { if (t && isFinite(t.t)) { live.playerT = +t.t; followPlayback(live.playerT); } socket.broadcast.volatile.emit('player-time', t); }));
     socket.on('player-blocked', guard(() => io.emit('player-blocked')));
     socket.on('screen-aspect', guard((ar) => {
-      ar = Math.min(3.6, Math.max(1.3, +ar || 0));
+      ar = Math.min(6, Math.max(0.3, +ar || 0));
       if (!ar || Math.abs(ar - live.aspect) < 0.01) return;
       live.aspect = ar;
       repo.setSetting('aspect', String(ar));
@@ -1893,6 +1896,41 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
 
   // ---------------- Temas personalizados ----------------
   app.get('/api/themes', (req, res) => ok(res, repo.listThemes()));
+  // Saídas (telas extras): tela de design, recortes e camadas de cada uma
+  const readOutputs = () => { try { const v = JSON.parse(repo.getSetting('outputs', '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const cleanOutput = (o) => {
+    const n = (v, d, a = 1, b = 20000) => Math.min(b, Math.max(a, Math.round(+v || d)));
+    const rect = (r, W, H) => ({ x: n(r?.x, 0, -W, W), y: n(r?.y, 0, -H, H), w: n(r?.w, W, 1, W * 2), h: n(r?.h, H, 1, H * 2) });
+    const canvas = { w: n(o.canvas?.w, 1920, 100), h: n(o.canvas?.h, 1080, 100) };
+    const out = { w: n(o.out?.w, 1920, 100), h: n(o.out?.h, 1080, 100) };
+    const sh = o.show || {};
+    return {
+      id: String(o.id || 'out-' + Date.now().toString(36)).replace(/[^\w-]/g, '').slice(0, 40),
+      name: String(o.name || 'Tela').slice(0, 40),
+      monitor: String(o.monitor || 'auto').slice(0, 40),
+      canvas, out,
+      slices: (Array.isArray(o.slices) ? o.slices : []).slice(0, 12).map((sl, i) => ({ id: String(sl.id || 's' + i).slice(0, 20), name: String(sl.name || 'Recorte ' + (i + 1)).slice(0, 30), src: rect(sl.src, canvas.w, canvas.h), dst: rect(sl.dst, out.w, out.h) })),
+      show: { bg: sh.bg !== false, letra: sh.letra !== false, midia: sh.midia !== false, logo: sh.logo !== false },
+      sound: !!o.sound,
+    };
+  };
+  app.get('/api/outputs', (req, res) => ok(res, readOutputs()));
+  app.put('/api/outputs/:id', wrap((req, res) => {
+    const o = cleanOutput({ ...(req.body || {}), id: req.params.id });
+    let list = readOutputs();
+    if (o.sound) list = list.map((x) => ({ ...x, sound: false }));
+    const i = list.findIndex((x) => x.id === o.id);
+    if (i >= 0) list[i] = o; else list.push(o);
+    repo.setSetting('outputs', JSON.stringify(list.slice(-16)));
+    io.emit('outputs', readOutputs());
+    ok(res, o);
+  }));
+  app.delete('/api/outputs/:id', wrap((req, res) => {
+    repo.setSetting('outputs', JSON.stringify(readOutputs().filter((x) => x.id !== req.params.id)));
+    io.emit('output-close', req.params.id);
+    io.emit('outputs', readOutputs());
+    ok(res);
+  }));
   app.post('/api/themes', wrap((req, res) => {
     const id = repo.saveTheme(req.body || {});
     io.emit('themes');

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tela extra — Projeção</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; font-family: Inter, system-ui, sans-serif; }
+  #out { position: fixed; inset: 0; }
+  .slice { position: absolute; overflow: hidden; background: #000; }
+  .slice iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #000; }
+  #ident { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; }
+  #ident.on { display: block; }
+  #ident .lb { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 6px solid #ffcc00; background: rgba(0,0,0,.55); color: #fff; text-align: center; box-sizing: border-box; }
+  #ident .lb b { font-size: min(14vh, 9vw); line-height: 1; }
+  #ident .lb span { font-size: min(3.4vh, 2.4vw); margin-top: 1vh; opacity: .9; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #fff8; font-size: 18px; text-align: center; }
+  #hint { position: fixed; left: 16px; bottom: 14px; color: #fff8; font-size: 13px; transition: opacity 1s; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<div id="ident"></div>
+<div id="msg" hidden></div>
+<div id="hint">Clique duas vezes (ou F11) para tela cheia · arraste esta janela para o telão</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  // Tela extra: cada recorte mostra um pedaço da "tela de design" (canvas) num lugar da saída.
+  // Cada pedaço é o próprio telão (screen.html) do tamanho do canvas, recortado e posicionado.
+  const id = new URLSearchParams(location.search).get('id') || '';
+  const outEl = document.getElementById('out');
+  let cfg = null, key = '';
+  const socket = io({ query: { role: 'output' } });
+  async function load() {
+    try {
+      const list = await fetch('/api/outputs', { cache: 'no-store' }).then((r) => r.json());
+      apply(list.find((o) => o.id === id));
+    } catch { setTimeout(load, 2000); }
+  }
+  function apply(o) {
+    const msg = document.getElementById('msg');
+    if (!o) { outEl.innerHTML = ''; key = ''; msg.hidden = false; msg.textContent = 'Esta tela foi excluída no painel. Pode fechar a janela.'; return; }
+    msg.hidden = true;
+    const k = JSON.stringify(o);
+    if (k === key) return;
+    const old = cfg;
+    cfg = o; key = k;
+    document.title = o.name + ' · Projeção';
+    const hide = Object.entries(o.show || {}).filter(([, v]) => v === false).map(([n]) => n).join(',');
+    const slices = o.slices?.length ? o.slices : [{ id: 's0', name: 'Tela inteira', src: { x: 0, y: 0, w: o.canvas.w, h: o.canvas.h }, dst: { x: 0, y: 0, w: o.out.w, h: o.out.h } }];
+    // recria os iframes só se mudou algo que exige (camadas, som, tamanho do canvas, quantidade)
+    const same = old && JSON.stringify([old.canvas, old.show, old.sound, old.slices?.length || 1]) === JSON.stringify([o.canvas, o.show, o.sound, o.slices?.length || 1]);
+    if (!same) {
+      outEl.innerHTML = slices.map((s, i) => `<div class="slice" data-i="${i}"><iframe src="/screen.html?out=${encodeURIComponent(o.id)}${hide ? '&hide=' + hide : ''}${o.sound && i === 0 ? '&snd' : ''}" allow="autoplay; fullscreen"></iframe></div>`).join('');
+    }
+    layout(slices);
+  }
+  function layout(slices) {
+    if (!cfg) return;
+    slices ||= cfg.slices?.length ? cfg.slices : [{ src: { x: 0, y: 0, w: cfg.canvas.w, h: cfg.canvas.h }, dst: { x: 0, y: 0, w: cfg.out.w, h: cfg.out.h } }];
+    const W = innerWidth, H = innerHeight, kx = W / cfg.out.w, ky = H / cfg.out.h;
+    // tamanho real do iframe: o bastante para o recorte mais ampliado ficar nítido (escala ~1), com limite
+    let base = 0.25;
+    slices.forEach((s) => { base = Math.max(base, (s.dst.w * kx) / s.src.w, (s.dst.h * ky) / s.src.h); });
+    base = Math.min(base, 8192 / Math.max(cfg.canvas.w, cfg.canvas.h));
+    outEl.querySelectorAll('.slice').forEach((el, i) => {
+      const s = slices[i];
+      if (!s) return;
+      const dw = s.dst.w * kx, dh = s.dst.h * ky;
+      Object.assign(el.style, { left: s.dst.x * kx + 'px', top: s.dst.y * ky + 'px', width: dw + 'px', height: dh + 'px' });
+      const f = el.querySelector('iframe');
+      // o iframe tem o tamanho do canvas inteiro (a letra se ajusta igual em todos os recortes) e é escalado
+      const fw = cfg.canvas.w * base, fh = cfg.canvas.h * base;
+      const sx = dw / (s.src.w * base), sy = dh / (s.src.h * base);
+      Object.assign(f.style, { width: fw + 'px', height: fh + 'px', transform: `translate(${-s.src.x * base * sx}px, ${-s.src.y * base * sy}px) scale(${sx}, ${sy})` });
+    });
+    if (identOn) identify();
+  }
+  let identOn = 0;
+  function identify() {
+    const el = document.getElementById('ident');
+    const slices = cfg.slices?.length ? cfg.slices : [{ name: 'Tela inteira', dst: { x: 0, y: 0, w: cfg.out.w, h: cfg.out.h } }];
+    const kx = innerWidth / cfg.out.w, ky = innerHeight / cfg.out.h;
+    el.innerHTML = slices.map((s, i) => `<div class="lb" style="left:${s.dst.x * kx}px;top:${s.dst.y * ky}px;width:${s.dst.w * kx}px;height:${s.dst.h * ky}px"><b>${i + 1}</b><span>${(cfg.name + ' · ' + (s.name || '')).replace(/[<>&]/g, '')}</span></div>`).join('');
+    el.classList.add('on');
+    clearTimeout(identOn);
+    identOn = setTimeout(() => { el.classList.remove('on'); identOn = 0; }, 4000);
+  }
+  socket.on('outputs', (list) => apply(list.find((o) => o.id === id)));
+  socket.on('output-identify', (x) => { if (x === id && cfg) identify(); });
+  socket.on('output-close', (x) => { if (x === id) window.close(); });
+  socket.on('connect', load);
+  addEventListener('resize', () => layout());
+  document.addEventListener('dblclick', () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
+  setTimeout(() => (document.getElementById('hint').style.opacity = 0), 6000);
+  load();
+</script>
+</body>
+</html>
