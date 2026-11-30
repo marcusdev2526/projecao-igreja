@@ -455,7 +455,23 @@
     </form>
     <div class="te-preview">
       <div class="seg" id="teSample"><button type="button" data-v="0" class="on">Louvor estilizado</button><button type="button" data-v="1">PT + EN</button><button type="button" data-v="2">Versículo</button></div>
-      <div class="te-stage" id="teStage"></div>
+      <div class="te-ar">
+        <span class="te-ar-l">Formato da tela</span>
+        <div class="seg wrap" id="teAr">
+          <button type="button" data-ar="auto">Telão atual</button>
+          <button type="button" data-ar="1.7778">16:9 <small>1920×1080</small></button>
+          <button type="button" data-ar="1.6">16:10 <small>1920×1200</small></button>
+          <button type="button" data-ar="1.3333">4:3 <small>1440×1080</small></button>
+          <button type="button" data-ar="2.3704">21:9 <small>2560×1080</small></button>
+          <button type="button" data-ar="3.5556">32:9 <small>3840×1080</small></button>
+          <button type="button" data-ar="0.5625">Vertical <small>1080×1920</small></button>
+          <button type="button" data-ar="1">Quadrado <small>1080×1080</small></button>
+          <button type="button" data-ar="custom">Personalizado</button>
+        </div>
+        <div class="te-ar-custom" id="teArCustom" hidden><input type="number" id="teArW" min="100" max="20000" step="1" value="1920"> × <input type="number" id="teArH" min="100" max="20000" step="1" value="1080"> <span class="muted small">largura × altura do telão (pixels ou metros, tanto faz)</span></div>
+        <div class="muted small" id="teArInfo"></div>
+      </div>
+      <div class="te-stage-wrap"><div class="te-stage" id="teStage"></div></div>
       <p class="muted small">A prévia mostra o tema como vai aparecer no telão. Vídeos de fundo rodam em loop e sem som.</p>
     </div>
   </div>

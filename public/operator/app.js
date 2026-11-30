@@ -1561,8 +1561,33 @@ async function openThemeEditor(theme) {
   $('themeEd').showModal();
   if (!teStage) teStage = createStage($('teStage'), { live: true });
   teStage.themeKey = null;
+  applyTeAr();
   updateThemeForm();
 }
+// Formato da tela na prévia: o tema guarda o formato em que foi montado (padrão = o telão conectado)
+const AR_NAMES = { 1.7778: '16:9', 1.6: '16:10', 1.3333: '4:3', 2.3704: '21:9', 3.5556: '32:9', 0.5625: 'Vertical 9:16', 1: 'Quadrado' };
+function arName(r) { const k = Object.keys(AR_NAMES).find((k) => Math.abs(k - r) < 0.02); return k ? AR_NAMES[k] : r.toFixed(2).replace('.', ',') + ':1'; }
+function applyTeAr() {
+  const a = teDraft.ar || 'auto';
+  const tel = +live?.aspect || 16 / 9;
+  let r = a === 'auto' ? tel : a === 'custom' ? (+teDraft.arW || 1920) / (+teDraft.arH || 1080) : +a;
+  if (!isFinite(r) || r <= 0) r = 16 / 9;
+  r = Math.min(6, Math.max(0.3, r));
+  $('teStage').style.setProperty('--te-ar', r);
+  $('teStage').parentElement.style.setProperty('--te-ar', r);
+  document.querySelectorAll('#teAr button').forEach((b) => b.classList.toggle('on', b.dataset.ar === a));
+  $('teArCustom').hidden = a !== 'custom';
+  if (a === 'custom') { $('teArW').value = teDraft.arW || 1920; $('teArH').value = teDraft.arH || 1080; }
+  const w = Math.round(1080 * r);
+  $('teArInfo').textContent = `Prévia em ${arName(r)} (${r >= 1 ? w + '×1080' : '1080×' + Math.round(1080 / r)})` + (a === 'auto' ? ' — formato detectado do telão.' : ` · telão conectado: ${arName(tel)}.`) + ' O formato fica salvo no tema.';
+}
+$('teAr').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  teDraft.ar = b.dataset.ar === 'auto' ? undefined : b.dataset.ar;
+  applyTeAr();
+};
+$('teArW').oninput = $('teArH').oninput = () => { teDraft.arW = +$('teArW').value || 1920; teDraft.arH = +$('teArH').value || 1080; applyTeAr(); };
 function refreshMediaSelects() {
   const type = teDraft.bg.type;
   fillSelect($('teMedia'), mediaList.filter((m) => m.type === (type === 'video' ? 'video' : 'image')).map((m) => [m.url, m.name]), type === 'video' ? '— escolha um vídeo —' : '— escolha uma imagem —');

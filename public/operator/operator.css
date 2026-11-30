@@ -184,7 +184,15 @@ legend { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform
 .seg.wrap { flex-wrap: wrap; }
 .upl { display: inline-flex; align-items: center; }
 .te-preview { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; }
-.te-stage { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; border: 1px solid var(--line); }
+.te-stage { width: 100%; aspect-ratio: var(--te-ar, 1.7778); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }
+.te-stage-wrap { display: flex; justify-content: center; background: repeating-conic-gradient(#0c1019 0 25%, #101521 0 50%) 0 0 / 18px 18px; border-radius: 12px; padding: 8px; }
+.te-stage-wrap .te-stage { width: min(100%, calc(58vh * var(--te-ar, 1.7778))); }
+.te-ar { display: flex; flex-direction: column; gap: 6px; }
+.te-ar-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#teAr button { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; }
+#teAr button small { font-size: 10px; opacity: .6; }
+.te-ar-custom { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.te-ar-custom input { width: 84px; }
 
 /* Biblioteca de mídia */
 .ml-grid { flex: 1; overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; align-content: start; }

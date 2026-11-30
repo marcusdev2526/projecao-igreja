@@ -209,7 +209,7 @@ export function createStage(container, { live = false } = {}) {
     resize() {
       const w = container.clientWidth;
       const h = container.clientHeight || (w * 9) / 16;
-      const W = Math.round(Math.min(3840, Math.max(1440, (1080 * w) / h)));
+      const W = Math.round(Math.min(3840, Math.max(540, (1080 * w) / h)));
       if (api.width !== W) {
         api.width = W;
         stage.style.width = W + 'px';
