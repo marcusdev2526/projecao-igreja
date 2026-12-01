@@ -1520,11 +1520,21 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       io.emit('service-changed', { id: +req.params.id, by: 'pedido', text: (song?.title || 'louvor') + (req.body.who ? ' · ' + String(req.body.who).slice(0, 40) : '') });
     }
     if (req.body.kind === 'song') queueEnglish([+req.body.song_id]);
+    if (req.body.by === 'celular') io.emit('service-changed', { id: +req.params.id, by: 'celular' });
     ok(res, { id });
   }));
-  app.post('/api/services/:id/reorder', wrap((req, res) => { trackService(req.params.id, 'mudar a ordem', () => repo.reorderItems(+req.params.id, req.body.ids || [])); ok(res); }));
+  app.post('/api/services/:id/reorder', wrap((req, res) => {
+    trackService(req.params.id, 'mudar a ordem', () => repo.reorderItems(+req.params.id, req.body.ids || []));
+    if (req.body.by === 'celular') io.emit('service-changed', { id: +req.params.id, by: 'celular' });
+    ok(res);
+  }));
   app.put('/api/items/:id', wrap((req, res) => { trackService(repo.itemServiceId(+req.params.id), 'editar item', () => repo.updateItem(+req.params.id, req.body)); ok(res); }));
-  app.delete('/api/items/:id', (req, res) => { trackService(repo.itemServiceId(+req.params.id), 'remover item', () => repo.deleteItem(+req.params.id)); ok(res); });
+  app.delete('/api/items/:id', (req, res) => {
+    const sid = repo.itemServiceId(+req.params.id);
+    trackService(sid, 'remover item', () => repo.deleteItem(+req.params.id));
+    if (req.query.by === 'celular') io.emit('service-changed', { id: sid, by: 'celular' });
+    ok(res);
+  });
 
   // ---------------- Bíblia ----------------
   app.get('/api/bible/versions', (req, res) => ok(res, repo.listVersions()));

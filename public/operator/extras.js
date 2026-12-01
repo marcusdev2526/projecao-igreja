@@ -158,6 +158,7 @@ export function initExtras(ctx) {
   socket.on('service-changed', ({ id, by, text }) => {
     if (getService()?.id !== id) return;
     if (by === 'pedido') toast('Novo pedido: ' + text);
+    if (by === 'celular') toast('Culto alterado pelo celular');
     if (by === 'scale') loadScale();
   });
 

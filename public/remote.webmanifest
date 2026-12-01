@@ -1,0 +1,11 @@
+{
+  "name": "Projeção ADPC — Controle",
+  "short_name": "Projeção",
+  "start_url": "/remote.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "icons": [{ "src": "/brand/adpc.png", "sizes": "900x888", "type": "image/png", "purpose": "any" }]
+}

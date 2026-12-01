@@ -2,173 +2,603 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#070b12">
-<title>Controle — Projeção Igreja</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Projeção">
+<link rel="manifest" href="/remote.webmanifest">
+<link rel="apple-touch-icon" href="/brand/adpc.png">
+<title>Controle — Projeção ADPC</title>
 <style>
   @import url('/fonts/inter/400.css'); @import url('/fonts/inter/600.css'); @import url('/fonts/inter/700.css');
+  :root { --bg: #070b12; --card: #0f1826; --card2: #132033; --line: #1f2a3a; --tx: #e8eaed; --mut: #8a919a; --acc: #1f78d1; --live: #f2921e; --red: #e5484d; --cyan: #2b9fd8; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; background: #070b12; color: #e8eaed; font-family: Inter, system-ui, sans-serif; padding-bottom: 240px; }
-  header { position: sticky; top: 0; background: #070b12ee; backdrop-filter: blur(8px); padding: 12px 14px 8px; z-index: 2; border-bottom: 1px solid #222; }
-  h1 { font-size: 17px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sub { color: #8a919a; font-size: 13px; margin-top: 2px; }
-  .tabs { display: flex; gap: 6px; margin-top: 10px; }
-  .tabs button, .modes button { flex: 1; background: #132033; color: #cfd3d8; border: 0; border-radius: 9px; padding: 9px 4px; font: 600 13px Inter, sans-serif; }
-  .tabs button.on, .modes button.on { background: #1f78d1; color: #fff; }
-  .list { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .slide, .item { background: #0f1826; border: 2px solid transparent; border-radius: 12px; padding: 12px 14px; text-align: left; color: inherit; font: inherit; width: 100%; }
-  .slide.on, .item.on { border-color: #f2921e; background: #2a1d0c; }
-  .slide .n { font-size: 11px; font-weight: 700; color: #fcc12d; letter-spacing: .06em; text-transform: uppercase; }
-  .slide .t { font-size: 15px; margin-top: 4px; line-height: 1.35; }
-  .item .t { font-weight: 600; } .item .a { font-size: 12px; color: #8a919a; margin-top: 2px; }
-  .modes { display: flex; gap: 6px; padding: 0 12px; }
-  footer { position: fixed; left: 0; right: 0; bottom: 0; background: #070b12; border-top: 1px solid #222; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
-  footer button { border: 0; border-radius: 12px; font: 700 15px Inter, sans-serif; padding: 16px 4px; background: #132033; color: #e8eaed; }
-  footer .big { grid-column: span 2; background: #1f78d1; color: #fff; font-size: 20px; padding: 22px 4px; }
-  footer .prev { grid-column: span 2; font-size: 20px; padding: 22px 4px; }
-  footer .on { background: #e33; color: #fff; }
-  footer #freeze.on { background: #2b9fd8; } footer #base.on { background: #1f78d1; }
-  .media { position: fixed; left: 0; right: 0; bottom: 172px; display: none; gap: 8px; padding: 8px 12px; background: #070b12; border-top: 1px solid #222; }
-  .media.on { display: flex; } .media button { flex: 1; border: 0; border-radius: 10px; background: #132033; color: #fff; font: 700 15px Inter, sans-serif; padding: 12px 4px; }
-  .media .pp { background: #1f78d1; }
-  .media .nm { flex: 2.2; font-size: 12px; color: #9aa; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .bsearch { padding: 10px 12px 0; } .bsearch input { width: 100%; background: #0f1826; border: 1px solid #2a2f37; border-radius: 10px; color: #fff; padding: 12px; font: 15px Inter, sans-serif; }
-  .hit .r { font-weight: 700; } .hit .x { font-size: 13px; color: #9aa; margin-top: 3px; }
-  .frz { background: #1d5fae; color: #fff; text-align: center; font-weight: 700; font-size: 13px; padding: 6px; border-radius: 8px; margin-top: 8px; display: none; }
-  .frz.on { display: block; }
-  .msg { display: flex; gap: 6px; padding: 4px 12px 10px; }
-  .msg input { flex: 1; background: #0f1826; border: 1px solid #2a2f37; border-radius: 9px; color: #fff; padding: 10px; font: 14px Inter, sans-serif; }
-  .msg button { background: #2b3340; color: #fff; border: 0; border-radius: 9px; padding: 0 14px; font-weight: 600; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font-family: Inter, system-ui, sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  /* topo: espelho do telão + próximo */
+  header { flex: none; padding: calc(8px + env(safe-area-inset-top)) 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+  .mirror { position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #000; border: 2px solid #253247; touch-action: pan-y; }
+  .mirror.live { border-color: var(--live); }
+  .mirror iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .mirror .tag { position: absolute; left: 5px; top: 5px; background: #000a; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; }
+  .mirror .tag i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #3ddc84; margin-right: 4px; vertical-align: 1px; }
+  .mirror .tag.off i { background: var(--red); }
+  .mirror .exp { position: absolute; right: 4px; bottom: 4px; background: #000a; border: 0; color: #fff; border-radius: 6px; width: 26px; height: 22px; font-size: 13px; }
+  .info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .info h1 { font-size: 14.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .info .sub { font-size: 11.5px; color: var(--mut); }
+  .nextc { flex: 1; min-height: 0; background: var(--card); border-radius: 8px; padding: 6px 8px; overflow: hidden; }
+  .nextc b { display: block; font-size: 9.5px; letter-spacing: .07em; color: #fcc12d; text-transform: uppercase; }
+  .nextc span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; color: #cfd6df; }
+  .flags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .flag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--red); color: #fff; }
+  .flag.b { background: var(--cyan); } .flag.g { background: #2d7a46; } .flag.o { background: #7a5a1d; }
+  #prog { margin-top: 6px; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 0 8px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: 1 0 auto; background: var(--card2); border: 0; border-radius: 999px; padding: 8px 10px; font-weight: 600; font-size: 13px; color: #cfd3d8; }
+  .tabs button.on { background: var(--acc); color: #fff; }
+  /* conteúdo */
+  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .pane { padding: 10px 10px 20px; display: flex; flex-direction: column; gap: 7px; }
+  .pane[hidden] { display: none; }
+  .row { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 11px 12px; text-align: left; width: 100%; display: flex; align-items: center; gap: 10px; }
+  .row.on { border-color: var(--live); background: #2a1d0c; }
+  .row .tx { flex: 1; min-width: 0; }
+  .row .n { font-size: 10.5px; font-weight: 700; color: #fcc12d; letter-spacing: .06em; text-transform: uppercase; }
+  .row .t { font-size: 15px; line-height: 1.35; margin-top: 2px; }
+  .row .tt { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .a { font-size: 12px; color: var(--mut); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ic { width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--card2); display: grid; place-items: center; font-size: 15px; }
+  .row .more { flex: none; background: none; border: 0; color: var(--mut); font-size: 20px; padding: 4px 6px; }
+  .row.blk { background: transparent; padding: 8px 4px 2px; border: 0; }
+  .row.blk .tt { color: var(--mut); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; border: 1px solid var(--line); background: var(--card); color: #cfd3d8; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; }
+  .chips button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .search { display: flex; gap: 6px; }
+  .search input, .field input, .field textarea, .field select, .search select { width: 100%; background: var(--card); border: 1px solid #2a2f37; border-radius: 10px; color: #fff; padding: 12px; font: 15px Inter, sans-serif; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 10px; background: var(--card2); color: #fff; font-weight: 600; font-size: 14px; padding: 11px 13px; }
+  .btn.p { background: var(--acc); } .btn.r { background: var(--red); } .btn.w { flex: 1; }
+  .hint { font-size: 12.5px; color: var(--mut); line-height: 1.45; padding: 2px 2px; }
+  .h2 { font-size: 11.5px; font-weight: 700; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; margin: 10px 2px 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .tile { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 0; overflow: hidden; text-align: left; }
+  .tile.on { border-color: var(--live); }
+  .tile .th { aspect-ratio: 16 / 9; background: #000 center / cover no-repeat; display: grid; place-items: center; font-size: 26px; color: #fff8; }
+  .tile .th video { width: 100%; height: 100%; object-fit: cover; }
+  .tile .nm { font-size: 12px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player { display: none; background: var(--card); border-radius: 12px; padding: 9px; gap: 7px; align-items: center; }
+  .player.on { display: flex; }
+  .player .nm { flex: 1; min-width: 0; font-size: 12.5px; color: #cdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player button { border: 0; border-radius: 9px; background: var(--card2); color: #fff; font-weight: 700; padding: 10px 11px; font-size: 14px; }
+  .player .pp { background: var(--acc); min-width: 52px; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--mut); }
+  .field textarea { min-height: 110px; resize: vertical; }
+  .seg { display: flex; gap: 5px; } .seg button { flex: 1; border: 0; border-radius: 9px; background: var(--card2); color: #cfd3d8; font-weight: 600; padding: 10px 4px; font-size: 13px; }
+  .seg button.on { background: var(--acc); color: #fff; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border-radius: 11px; padding: 11px 12px; font-size: 14px; }
+  .switch small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 2px; }
+  .switch input { width: 22px; height: 22px; accent-color: var(--acc); flex: none; }
+  /* rodapé: atalhos + voltar/próximo */
+  footer { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 7px; }
+  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .quick button { border: 0; border-radius: 10px; background: var(--card2); color: #e8eaed; font-weight: 700; font-size: 11.5px; padding: 9px 2px; line-height: 1.15; }
+  .quick button span { display: block; font-size: 16px; margin-bottom: 2px; }
+  .quick button.on { background: var(--red); color: #fff; }
+  .quick #qFreeze.on { background: var(--cyan); } .quick #qLogo.on { background: #2d7a46; } .quick #qBase.on { background: var(--acc); }
+  .nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 7px; }
+  .nav button { border: 0; border-radius: 13px; font-weight: 700; font-size: 18px; padding: 17px 4px; background: var(--card2); }
+  .nav .nx { background: var(--acc); color: #fff; font-size: 21px; }
+  /* folha (menu de baixo) */
+  .sheet-bg { position: fixed; inset: 0; background: #000a; z-index: 20; display: none; }
+  .sheet-bg.on { display: block; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #0d1522; border-radius: 16px 16px 0 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .22s ease; max-height: 88dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .sheet.on { transform: none; }
+  .sheet h3 { margin: 0 2px 2px; font-size: 16px; }
+  .sheet .sub { font-size: 12.5px; color: var(--mut); margin: -2px 2px 4px; }
+  .sheet .act { width: 100%; text-align: left; border: 0; border-radius: 11px; background: var(--card); color: #fff; font-size: 15px; font-weight: 600; padding: 14px; display: flex; gap: 10px; align-items: center; }
+  .sheet .act.p { background: var(--acc); }
+  .sheet .act.r { color: #ff8b8e; }
+  /* modo palco: espelho grande, botões enormes */
+  #stageMode { position: fixed; inset: 0; z-index: 30; background: #000; display: none; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #stageMode.on { display: flex; }
+  #stageMode .sm-top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: #fff; }
+  #stageMode .sm-top b { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stageMode .sm-top button { background: #222; border: 0; color: #fff; border-radius: 9px; padding: 8px 12px; font-weight: 600; }
+  #stageMode .sm-pv { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; margin: 0 auto; }
+  #stageMode .sm-pv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  #stageMode .sm-next { padding: 10px 14px; color: #cfd6df; font-size: 17px; line-height: 1.35; flex: 1; min-height: 0; overflow: hidden; }
+  #stageMode .sm-next b { display: block; color: #fcc12d; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+  #stageMode .sm-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; padding: 8px 10px 10px; }
+  #stageMode .sm-nav button { border: 0; border-radius: 16px; font-size: 22px; font-weight: 800; padding: 34px 4px; background: #1b2433; color: #fff; }
+  #stageMode .sm-nav .nx { background: var(--acc); }
+  .toast { position: fixed; left: 50%; bottom: 170px; transform: translateX(-50%); background: #1d2a3d; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; z-index: 40; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.on { opacity: 1; }
+  .empty { text-align: center; color: var(--mut); padding: 26px 10px; font-size: 14px; }
+  #editSheet textarea { min-height: 50dvh; font-size: 14px; line-height: 1.45; font-family: ui-monospace, Menlo, monospace; }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="title">Conectando…</h1>
-  <div class="sub" id="sub"></div>
-  <div id="prog" hidden></div>
-  <div class="frz" id="frz">TELÃO CONGELADO · você está preparando o próximo</div>
-  <div class="tabs"><button data-tab="slides" class="on">Slides</button><button data-tab="culto">Culto</button><button data-tab="biblia">Bíblia</button><button data-tab="mais">Mais</button></div>
-</header>
-<div id="slides" class="list"></div>
-<div id="culto" class="list" hidden></div>
-<div id="biblia" hidden><div class="bsearch"><input id="bq" placeholder="jo 3 16 · sl 23 · palavras" autocomplete="off"></div><div class="list" id="bres"></div></div>
-<div id="mais" hidden>
-  <div class="list"><div class="sub">Idioma no telão</div></div>
-  <div class="modes" id="modes">
-    <button data-mode="pt">PT</button><button data-mode="pt-en">PT + EN</button><button data-mode="en">EN</button><button data-mode="en-pt">EN + PT</button>
+  <div class="top">
+    <div class="mirror" id="mirror" title="Toque para o modo palco · deslize para passar">
+      <iframe id="mirrorFrame" title="Telão" src="about:blank"></iframe>
+      <span class="tag" id="conn"><i></i>TELÃO</span>
+      <button class="exp" id="expand" aria-label="Modo palco">⤢</button>
+    </div>
+    <div class="info">
+      <h1 id="title">Conectando…</h1>
+      <div class="sub" id="sub"></div>
+      <div class="flags" id="flags"></div>
+      <div class="nextc"><b>Próximo</b><span id="nextTx">—</span></div>
+    </div>
   </div>
-  <div class="list"><div class="sub">Recado para o retorno (só aparece no palco)</div></div>
-  <div class="msg"><input id="msgIn" placeholder="Ex.: mais uma vez o refrão" maxlength="140"><button id="msgSend">Enviar</button><button id="msgClear">Limpar</button></div>
-</div>
-<div class="media" id="media"><span class="nm" id="mname"></span><button id="mback">−10s</button><button class="pp" id="mplay">▶</button><button id="mfwd">+10s</button></div>
+  <div id="prog" hidden></div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="agora" class="on">Agora</button><button data-tab="culto">Culto</button><button data-tab="louvores">Louvores</button><button data-tab="biblia">Bíblia</button><button data-tab="midia">Mídia</button><button data-tab="mais">Mais</button>
+  </nav>
+</header>
+
+<main id="main">
+  <!-- AGORA: trechos do que está no telão -->
+  <section class="pane" id="agora">
+    <div class="player" id="player"><span class="nm" id="pName"></span><button id="pBack">−10</button><button class="pp" id="pPlay">▶</button><button id="pFwd">+10</button><button id="pRestart" title="Do começo">⟲</button></div>
+    <div class="chips" id="secChips"></div>
+    <div id="slides" style="display:flex;flex-direction:column;gap:7px"></div>
+  </section>
+
+  <!-- CULTO -->
+  <section class="pane" id="culto" hidden>
+    <div class="search"><select id="svcSel"></select></div>
+    <div class="bar"><button class="btn p w" id="addSong">+ Louvor</button><button class="btn w" id="addNotice">+ Aviso</button></div>
+    <div id="svcList" style="display:flex;flex-direction:column;gap:7px"></div>
+  </section>
+
+  <!-- LOUVORES: toda a biblioteca -->
+  <section class="pane" id="louvores" hidden>
+    <div class="search"><input id="sq" placeholder="Buscar louvor: nome, artista ou trecho" autocomplete="off" enterkeyhint="search"></div>
+    <div class="hint" id="sqHint">Toque num louvor para projetar agora, pôr no culto ou corrigir a letra.</div>
+    <div id="songList" style="display:flex;flex-direction:column;gap:7px"></div>
+  </section>
+
+  <!-- BÍBLIA -->
+  <section class="pane" id="biblia" hidden>
+    <div class="search"><input id="bq" placeholder="jo 3 16 · sl 23 · palavras" autocomplete="off" enterkeyhint="search"></div>
+    <div id="bres" style="display:flex;flex-direction:column;gap:7px"></div>
+  </section>
+
+  <!-- MÍDIA -->
+  <section class="pane" id="midia" hidden>
+    <div class="chips" id="mFilter"><button data-f="" class="on">Tudo</button><button data-f="video">Vídeos</button><button data-f="image">Imagens</button><button data-f="audio">Áudios</button></div>
+    <div class="search"><input id="mq" placeholder="Buscar mídia" autocomplete="off"></div>
+    <div class="grid2" id="mGrid"></div>
+  </section>
+
+  <!-- MAIS -->
+  <section class="pane" id="mais" hidden>
+    <div class="h2">Tema do telão</div>
+    <div class="grid2" id="themeGrid"></div>
+    <div class="h2">Letra</div>
+    <div class="seg" id="modes"><button data-mode="pt">PT</button><button data-mode="pt-en">PT+EN</button><button data-mode="en">EN</button><button data-mode="en-pt">EN+PT</button></div>
+    <div class="seg" id="lyStyle"><button data-v="arte">Estilizada</button><button data-v="simples">Simples (como a Bíblia)</button></div>
+    <div class="h2">Telão</div>
+    <div class="bar"><button class="btn w" id="mWaiting">Tela de espera</button><button class="btn w" id="mGrid2">Grade de ajuste</button></div>
+    <div class="h2">Recado para o palco</div>
+    <div class="field"><input id="msgIn" placeholder="Ex.: mais uma vez o refrão" maxlength="140"></div>
+    <div class="bar"><button class="btn p w" id="msgSend">Enviar ao retorno</button><button class="btn" id="msgClear">Limpar</button></div>
+    <div class="h2">Este celular</div>
+    <label class="switch"><span>Mostrar o telão aqui em cima<small>Desligue se o celular estiver lento</small></span><input type="checkbox" id="optMirror" checked></label>
+    <label class="switch"><span>Vibrar ao tocar<small>Confirma que o comando foi</small></span><input type="checkbox" id="optVib" checked></label>
+    <label class="switch"><span>Manter a tela acesa<small id="wakeInfo">Enquanto este controle estiver aberto</small></span><input type="checkbox" id="optWake"></label>
+    <div class="hint" id="installHint">Dica: no menu do navegador toque em <b>“Adicionar à tela inicial”</b>. Vira um aplicativo com ícone, em tela cheia.</div>
+  </section>
+</main>
+
 <footer>
-  <button class="prev" id="prev">◀ Voltar</button>
-  <button class="big" id="next">Próximo ▶</button>
-  <button id="freeze">Congelar</button>
-  <button id="base">Cartaz</button>
-  <button id="black">Tela preta</button>
-  <button id="clear">Sem letra</button>
+  <div class="quick">
+    <button id="qBlack"><span>■</span>Tela preta</button>
+    <button id="qClear"><span>⌧</span>Sem letra</button>
+    <button id="qLogo"><span>◎</span>Logo</button>
+    <button id="qBase"><span>▣</span>Cartaz</button>
+    <button id="qFreeze"><span>❄</span>Congelar</button>
+  </div>
+  <div class="nav"><button id="prev">◀ Voltar</button><button class="nx" id="next">Próximo ▶</button></div>
 </footer>
+
+<!-- menu de opções -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"></div>
+<!-- editor de letra -->
+<div class="sheet" id="editSheet">
+  <h3 id="edTitle">Letra</h3>
+  <div class="sub">Corrija e toque em Salvar. Se o louvor estiver no telão, já atualiza.</div>
+  <textarea id="edSrc" class="field" spellcheck="false" style="width:100%;background:var(--card);border:1px solid #2a2f37;border-radius:10px;color:#fff;padding:10px"></textarea>
+  <div class="bar"><button class="btn w" id="edCancel">Cancelar</button><button class="btn p w" id="edSave">Salvar</button></div>
+</div>
+<!-- aviso rápido -->
+<div class="sheet" id="noticeSheet">
+  <h3>Aviso rápido</h3>
+  <div class="sub">Entra no culto e pode ir direto para o telão.</div>
+  <div class="field"><input id="ntTitle" placeholder="Título (ex.: Aniversariantes)" maxlength="60"></div>
+  <div class="field"><textarea id="ntText" placeholder="Texto do aviso. Linha em branco = outro slide."></textarea></div>
+  <div class="bar"><button class="btn w" id="ntCancel">Cancelar</button><button class="btn w" id="ntAdd">Só pôr no culto</button><button class="btn p w" id="ntShow">Pôr e projetar</button></div>
+</div>
+
+<div id="stageMode">
+  <div class="sm-top"><b id="smTitle"></b><button id="smBlack">Tela preta</button><button id="smClose">Fechar</button></div>
+  <div class="sm-pv"><iframe id="smFrame" title="Telão" src="about:blank"></iframe></div>
+  <div class="sm-next"><b>Próximo</b><span id="smNext"></span></div>
+  <div class="sm-nav"><button id="smPrev">◀</button><button class="nx" id="smNextBtn">Próximo ▶</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
   import { stripMarkup } from '/shared/render.js';
   import { refText } from '/shared/bible.js';
   import { renderProgress, PROGRESS_CSS } from '/shared/progress.js';
+  import { THEMES } from '/shared/themes.js';
   document.head.insertAdjacentHTML('beforeend', `<style>${PROGRESS_CSS}.prog-meta{display:none}</style>`);
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const socket = io();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const LS = (k, d) => { try { const v = localStorage.getItem('rc_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const SS = (k, v) => { try { localStorage.setItem('rc_' + k, JSON.stringify(v)); } catch {} };
+  const opt = { mirror: LS('mirror', true), vib: LS('vib', true), wake: LS('wake', false) };
+  const socket = io({ query: { role: 'remote' } });
   socket.on('auth', (a) => { if (!a.control) location.href = '/entrar.html?next=/remote.html'; });
-  const cmd = (c) => { socket.emit('cmd', c); navigator.vibrate?.(15); };
-  let state = null;
-  let serviceId = null;
+  const buzz = (n = 15) => { if (opt.vib) navigator.vibrate?.(n); };
+  const cmd = (c) => { socket.emit('cmd', c); buzz(); };
+  async function api(url, o = {}) {
+    const r = await fetch(url, { method: o.method || 'GET', headers: o.body ? { 'content-type': 'application/json' } : {}, body: o.body ? JSON.stringify(o.body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Erro ' + r.status);
+    return j;
+  }
+  let tt;
+  const toast = (m) => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200); };
+  let state = null, raw = null;
 
-  document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    ['slides', 'culto', 'biblia', 'mais'].forEach((t) => ($(t).hidden = t !== b.dataset.tab));
-    if (b.dataset.tab === 'biblia') setTimeout(() => $('bq').focus(), 50);
-    if (b.dataset.tab === 'culto') loadService();
-  }));
+  // ---------------- abas
+  let tab = 'agora';
+  function showTab(t) {
+    tab = t;
+    document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t));
+    document.querySelectorAll('main .pane').forEach((p) => (p.hidden = p.id !== t));
+    $('main').scrollTop = 0;
+    if (t === 'culto') loadService();
+    if (t === 'louvores') { loadSongs(); }
+    if (t === 'midia') loadMedia();
+    if (t === 'mais') loadThemes();
+    if (t === 'agora') scrollToOn();
+  }
+  $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+
+  // ---------------- espelho do telão
+  const MIRROR = '/screen.html?embed';
+  function setMirror() {
+    $('mirror').hidden = !opt.mirror;
+    $('mirror').parentElement.style.gridTemplateColumns = opt.mirror ? '' : '1fr';
+    const want = opt.mirror ? MIRROR : 'about:blank';
+    if (!$('mirrorFrame').src.endsWith(want)) $('mirrorFrame').src = want;
+  }
+  setMirror();
+  // deslizar no espelho: esquerda = próximo, direita = voltar; toque = modo palco
+  let sx = null, sy = 0;
+  $('mirror').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $('mirror').addEventListener('touchend', (e) => {
+    if (sx == null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) cmd({ type: dx < 0 ? 'next' : 'prev' });
+    else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) openStage();
+  });
+  $('mirror').addEventListener('click', (e) => { if (!('ontouchstart' in window)) openStage(); });
+  $('expand').onclick = (e) => { e.stopPropagation(); openStage(); };
+  function openStage() { $('stageMode').classList.add('on'); $('smFrame').src = MIRROR; buzz(10); }
+  $('smClose').onclick = () => { $('stageMode').classList.remove('on'); $('smFrame').src = 'about:blank'; };
+  $('smPrev').onclick = () => cmd({ type: 'prev' });
+  $('smNextBtn').onclick = () => cmd({ type: 'next' });
+  $('smBlack').onclick = () => cmd({ type: 'black' });
+
+  // ---------------- botões fixos
   $('next').onclick = () => cmd({ type: 'next' });
   $('prev').onclick = () => cmd({ type: 'prev' });
-  $('black').onclick = () => cmd({ type: 'black' });
-  $('clear').onclick = () => cmd({ type: 'clear' });
-  $('freeze').onclick = () => cmd({ type: 'freeze' });
-  $('base').onclick = () => (state?.base ? cmd({ type: 'base-show' }) : alert('Nenhum cartaz fixado no painel'));
-  $('mplay').onclick = () => cmd({ type: 'player', action: state?.player?.status === 'playing' ? 'pause' : state?.player?.status === 'stopped' ? 'restart' : 'play' });
-  $('mback').onclick = () => cmd({ type: 'player', action: 'skip', value: -10 });
-  $('mfwd').onclick = () => cmd({ type: 'player', action: 'skip', value: 10 });
-  // Bíblia pelo celular
+  $('qBlack').onclick = () => cmd({ type: 'black' });
+  $('qClear').onclick = () => cmd({ type: 'clear' });
+  $('qLogo').onclick = () => cmd({ type: 'logo' });
+  $('qFreeze').onclick = () => cmd({ type: 'freeze' });
+  $('qBase').onclick = () => (raw?.base ? cmd({ type: 'base-show' }) : toast('Nenhum cartaz fixado no painel'));
+  $('pPlay').onclick = () => cmd({ type: 'player', action: raw?.player?.status === 'playing' ? 'pause' : raw?.player?.status === 'stopped' ? 'restart' : 'play' });
+  $('pBack').onclick = () => cmd({ type: 'player', action: 'skip', value: -10 });
+  $('pFwd').onclick = () => cmd({ type: 'player', action: 'skip', value: 10 });
+  $('pRestart').onclick = () => cmd({ type: 'player', action: 'restart' });
+
+  // ---------------- folha de opções
+  function sheet(title, sub, acts) {
+    $('sheet').innerHTML = `<h3>${esc(title)}</h3>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}` + acts.map((a, i) => `<button class="act ${a.cls || ''}" data-i="${i}">${a.ic ? `<span>${a.ic}</span>` : ''}${esc(a.label)}</button>`).join('') + '<button class="act" data-i="x" style="justify-content:center;background:transparent">Cancelar</button>';
+    $('sheet').onclick = (e) => { const b = e.target.closest('.act'); if (!b) return; closeSheets(); if (b.dataset.i !== 'x') acts[+b.dataset.i].fn(); };
+    open('sheet');
+  }
+  function open(id) { $('sheetBg').classList.add('on'); $(id).classList.add('on'); }
+  function closeSheets() { $('sheetBg').classList.remove('on'); document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('on')); document.activeElement?.blur?.(); }
+  $('sheetBg').onclick = closeSheets;
+
+  // ---------------- AGORA
+  let slidesKey = '';
+  function renderAgora() {
+    const s = state;
+    const key = JSON.stringify([s.itemId, s.songId, s.total, s.title, s.slides.map((x) => x.preview || x.name)]);
+    if (key !== slidesKey) {
+      slidesKey = key;
+      $('slides').innerHTML = s.slides.length ? s.slides.map((sl) => `<button class="row" data-i="${sl.index}"><span class="tx"><span class="n">${esc(sl.name || '')}${sl.parts > 1 ? ` · ${sl.part}/${sl.parts}` : ''}</span><span class="t" style="display:block">${esc(stripMarkup(sl.preview || sl.text || sl.name || ''))}</span></span></button>`).join('') : '<div class="empty">Nada no telão agora.<br>Escolha um louvor em <b>Culto</b> ou <b>Louvores</b>.</div>';
+      // pular para a parte (Refrão, Verso 2…)
+      const seen = new Set(), chips = [];
+      s.slides.forEach((sl) => { const n = (sl.name || '').trim(); if (n && !seen.has(n) && (sl.part || 1) === 1) { seen.add(n); chips.push(`<button data-i="${sl.index}">${esc(n)}</button>`); } });
+      $('secChips').innerHTML = chips.length > 1 && chips.length < 16 ? chips.join('') : '';
+      scrollToOn(true);
+    }
+    $('slides').querySelectorAll('.row').forEach((b) => b.classList.toggle('on', +b.dataset.i === s.index));
+    $('secChips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', s.slides[s.index]?.name === b.textContent));
+  }
+  function scrollToOn(force) { const on = $('slides').querySelector('.row.on') || $('slides').querySelector(`.row[data-i="${state?.index}"]`); if (on && tab === 'agora') on.scrollIntoView({ block: 'center', behavior: force ? 'auto' : 'smooth' }); }
+  const goto = (i) => cmd(state?.onScreen ? { type: 'screen-goto', index: i } : { type: 'goto', index: i });
+  $('slides').onclick = (e) => { const b = e.target.closest('.row'); if (b) goto(+b.dataset.i); };
+  $('secChips').onclick = (e) => { const b = e.target.closest('button'); if (b) goto(+b.dataset.i); };
+
+  // ---------------- CULTO
+  let svc = null, svcId = null;
+  const KIND_IC = { song: '♪', text: '✎', bible: '✝', media: '▶', deck: '▤', draw: '🎲', seq: '▤', block: '' };
+  function itemName(it) { return it.kind === 'song' ? it.song_title : it.title || (it.kind === 'text' ? 'Aviso' : 'Item'); }
+  function itemSub(it) {
+    if (it.kind === 'song') return [it.song_artist, it.song_key && 'Tom ' + it.song_key].filter(Boolean).join(' · ');
+    if (it.kind === 'media') { try { const j = JSON.parse(it.text); return j.type === 'video' ? 'Vídeo' : j.type === 'audio' ? 'Áudio' : 'Imagem'; } catch { return 'Mídia'; } }
+    return { text: 'Aviso / texto', bible: 'Bíblia', deck: 'Apresentação', draw: 'Sorteio', seq: 'Sequência' }[it.kind] || '';
+  }
+  async function loadService(keep) {
+    const list = await api('/api/services').catch(() => []);
+    if (!keep || !svcId) svcId = raw?.serviceId || LS('svc', null) || list[0]?.id || null;
+    if (svcId && !list.some((s) => s.id === svcId)) svcId = list[0]?.id || null;
+    $('svcSel').innerHTML = list.map((s) => `<option value="${s.id}" ${s.id === svcId ? 'selected' : ''}>${esc(s.title)}${s.id === raw?.serviceId ? ' · no ar' : ''}</option>`).join('') || '<option>Nenhum culto montado</option>';
+    if (!svcId) { $('svcList').innerHTML = '<div class="empty">Nenhum culto montado.<br>Monte o culto no computador ou adicione louvores aqui.</div>'; return; }
+    svc = await api('/api/services/' + svcId).catch(() => null);
+    renderService();
+  }
+  function renderService() {
+    if (!svc) return;
+    $('svcList').innerHTML = svc.items.length ? svc.items.map((it) => it.kind === 'block'
+      ? `<div class="row blk"><span class="tt">${esc(it.title || 'Bloco')}</span></div>`
+      : `<div class="row ${raw?.itemId === it.id ? 'on' : ''}" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><span class="tx"><div class="tt">${esc(itemName(it))}</div><div class="a">${esc(itemSub(it))}</div></span><button class="more" data-more="${it.id}" aria-label="Opções">⋯</button></div>`).join('') : '<div class="empty">Culto vazio. Toque em <b>+ Louvor</b>.</div>';
+  }
+  $('svcSel').onchange = () => { svcId = +$('svcSel').value; SS('svc', svcId); loadService(true); };
+  function playItem(id) {
+    if (raw?.serviceId !== svcId) cmd({ type: 'service', id: svcId });
+    cmd({ type: 'item', id });
+    setTimeout(() => showTab('agora'), 150);
+  }
+  async function reorder(ids) { await api(`/api/services/${svcId}/reorder`, { method: 'POST', body: { ids, by: 'celular' } }); }
+  $('svcList').onclick = (e) => {
+    const more = e.target.closest('[data-more]');
+    const row = e.target.closest('.row[data-id]');
+    if (!row) return;
+    const id = +row.dataset.id;
+    if (!more) return playItem(id);
+    const it = svc.items.find((x) => x.id === id);
+    const ids = svc.items.map((x) => x.id), i = ids.indexOf(id);
+    const curI = ids.indexOf(raw?.itemId);
+    const move = (to) => { ids.splice(i, 1); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id); reorder(ids).then(() => loadService(true)); };
+    sheet(itemName(it), itemSub(it), [
+      { ic: '▶', label: 'Projetar agora', cls: 'p', fn: () => playItem(id) },
+      ...(curI >= 0 && curI !== i && curI + 1 !== i ? [{ ic: '⤵', label: 'Tocar em seguida (depois do atual)', fn: () => move(curI + (i < curI ? 0 : 1)) }] : []),
+      { ic: '▲', label: 'Subir', fn: () => move(i - 1) },
+      { ic: '▼', label: 'Descer', fn: () => move(i + 1) },
+      ...(it.kind === 'song' ? [{ ic: '✎', label: 'Corrigir a letra', fn: () => editSong(it.song_id) }] : []),
+      { ic: '✕', label: 'Tirar do culto', cls: 'r', fn: () => { if (confirm('Tirar “' + itemName(it) + '” do culto?')) api('/api/items/' + id + '?by=celular', { method: 'DELETE' }).then(() => loadService(true)); } },
+    ]);
+  };
+  $('addSong').onclick = () => { showTab('louvores'); setTimeout(() => $('sq').focus(), 80); };
+  $('addNotice').onclick = () => { $('ntTitle').value = ''; $('ntText').value = ''; open('noticeSheet'); setTimeout(() => $('ntTitle').focus(), 250); };
+  $('ntCancel').onclick = closeSheets;
+  async function addNotice(show) {
+    const text = $('ntText').value.trim();
+    if (!text) return toast('Escreva o aviso');
+    if (!svcId) await loadService();
+    if (!svcId) return toast('Monte um culto no computador primeiro');
+    const { id } = await api(`/api/services/${svcId}/items`, { method: 'POST', body: { kind: 'text', title: $('ntTitle').value.trim() || 'Aviso', text, by: 'celular' } });
+    closeSheets();
+    if (show) playItem(id); else { toast('Aviso no culto'); loadService(true); }
+  }
+  $('ntAdd').onclick = () => addNotice(false);
+  $('ntShow').onclick = () => addNotice(true);
+
+  // ---------------- LOUVORES
+  let sqT, songs = [];
+  $('sq').oninput = () => { clearTimeout(sqT); sqT = setTimeout(loadSongs, 220); };
+  async function loadSongs() {
+    const q = $('sq').value.trim();
+    songs = await api('/api/songs?q=' + encodeURIComponent(q)).catch(() => []);
+    $('sqHint').hidden = !!q;
+    $('songList').innerHTML = songs.slice(0, 120).map((s) => `<button class="row ${raw?.songId === s.id ? 'on' : ''}" data-id="${s.id}"><span class="ic">♪</span><span class="tx"><div class="tt">${esc(s.title)}</div><div class="a">${esc([s.artist, s.song_key && 'Tom ' + s.song_key].filter(Boolean).join(' · ') || 'Sem artista')}</div></span></button>`).join('') || '<div class="empty">Nenhum louvor encontrado.</div>';
+  }
+  async function addToService(item, next) {
+    if (!svcId) { const list = await api('/api/services').catch(() => []); svcId = raw?.serviceId || list[0]?.id; }
+    if (!svcId) return toast('Monte um culto no computador primeiro'), null;
+    const { id } = await api(`/api/services/${svcId}/items`, { method: 'POST', body: { ...item, by: 'celular' } });
+    if (next && raw?.serviceId === svcId && raw?.itemId) {
+      const s = await api('/api/services/' + svcId);
+      const ids = s.items.map((x) => x.id).filter((x) => x !== id);
+      ids.splice(ids.indexOf(raw.itemId) + 1, 0, id);
+      await reorder(ids);
+    }
+    toast(next ? 'Entra depois do atual' : 'Adicionado no fim do culto');
+    return id;
+  }
+  $('songList').onclick = (e) => {
+    const b = e.target.closest('.row');
+    if (!b) return;
+    const s = songs.find((x) => x.id === +b.dataset.id);
+    sheet(s.title, [s.artist, s.song_key && 'Tom ' + s.song_key].filter(Boolean).join(' · '), [
+      { ic: '▶', label: 'Projetar agora', cls: 'p', fn: () => { cmd({ type: 'song', id: s.id }); setTimeout(() => showTab('agora'), 150); } },
+      { ic: '⤵', label: 'Pôr no culto, depois do atual', fn: () => addToService({ kind: 'song', song_id: s.id }, true) },
+      { ic: '+', label: 'Pôr no fim do culto', fn: () => addToService({ kind: 'song', song_id: s.id }, false) },
+      { ic: '✎', label: 'Ver / corrigir a letra', fn: () => editSong(s.id) },
+    ]);
+  };
+  let edId = null;
+  async function editSong(id) {
+    const s = await api('/api/songs/' + id).catch((e) => toast(e.message));
+    if (!s) return;
+    edId = id;
+    $('edTitle').textContent = s.title;
+    $('edSrc').value = s.source || '';
+    open('editSheet');
+  }
+  $('edCancel').onclick = closeSheets;
+  $('edSave').onclick = async () => {
+    try { await api('/api/songs/' + edId, { method: 'PUT', body: { source: $('edSrc').value } }); closeSheets(); toast('Letra salva'); if (tab === 'louvores') loadSongs(); }
+    catch (e) { toast(e.message); }
+  };
+
+  // ---------------- BÍBLIA
   let bt;
   $('bq').oninput = () => { clearTimeout(bt); bt = setTimeout(bsearch, 250); };
   async function bsearch() {
     const q = $('bq').value.trim();
     if (!q) return ($('bres').innerHTML = '');
-    const r = await (await fetch('/api/bible/search?q=' + encodeURIComponent(q))).json();
+    const r = await api('/api/bible/search?q=' + encodeURIComponent(q)).catch(() => ({}));
+    const row = (b, c, v, t, on) => `<button class="row hit ${on ? 'on' : ''}" data-b="${b}" data-c="${c}" data-v="${v}"><span class="tx"><span class="n">${refText(b, c, v)}</span><span class="t" style="display:block">${esc(t)}</span></span></button>`;
     if (r.ref) {
-      const ch = await (await fetch(`/api/bible/chapter?book=${r.ref.book}&chapter=${r.ref.chapter}`)).json();
-      $('bres').innerHTML = ch.verses.map((v) => `<button class="slide hit ${v.verse === r.ref.verse ? 'on' : ''}" data-b="${r.ref.book}" data-c="${r.ref.chapter}" data-v="${v.verse}"><div class="n">${refText(r.ref.book, r.ref.chapter, v.verse)}</div><div class="t">${esc(v.text)}</div></button>`).join('');
+      const ch = await api(`/api/bible/chapter?book=${r.ref.book}&chapter=${r.ref.chapter}`);
+      $('bres').innerHTML = ch.verses.map((v) => row(r.ref.book, r.ref.chapter, v.verse, v.text, v.verse === r.ref.verse)).join('');
       $('bres').querySelector('.on')?.scrollIntoView({ block: 'center' });
-    } else {
-      $('bres').innerHTML = (r.hits || []).slice(0, 40).map((h) => `<button class="slide hit" data-b="${h.book}" data-c="${h.chapter}" data-v="${h.verse}"><div class="n">${refText(h.book, h.chapter, h.verse)}</div><div class="t">${esc(h.text)}</div></button>`).join('') || '<div class="sub">Nada encontrado</div>';
-    }
+    } else $('bres').innerHTML = (r.hits || []).slice(0, 40).map((h) => row(h.book, h.chapter, h.verse, h.text)).join('') || '<div class="empty">Nada encontrado</div>';
   }
-  $('bres').onclick = (e) => { const h = e.target.closest('.hit'); if (h) cmd({ type: 'bible', book: +h.dataset.b, chapter: +h.dataset.c, verse: +h.dataset.v }); };
+  $('bres').onclick = (e) => {
+    const h = e.target.closest('.hit');
+    if (!h) return;
+    cmd({ type: 'bible', book: +h.dataset.b, chapter: +h.dataset.c, verse: +h.dataset.v });
+    $('bres').querySelectorAll('.hit').forEach((x) => x.classList.toggle('on', x === h));
+  };
+
+  // ---------------- MÍDIA
+  let media = [], mf = '';
+  async function loadMedia() { media = await api('/api/media').catch(() => []); renderMedia(); }
+  const mName = (m) => m.title || m.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+  function renderMedia() {
+    const q = $('mq').value.trim().toLowerCase();
+    const list = media.filter((m) => (!mf || m.type === mf) && (!q || mName(m).toLowerCase().includes(q))).slice(0, 80);
+    $('mGrid').innerHTML = list.map((m) => `<button class="tile ${raw?.player?.url === m.url || raw?.slide?.url === m.url ? 'on' : ''}" data-u="${esc(m.url)}">
+      <div class="th" ${m.type === 'image' ? `style="background-image:url('${esc(m.url)}')"` : ''}>${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted playsinline preload="metadata"></video>` : m.type === 'audio' ? '♫' : ''}</div>
+      <div class="nm">${esc(mName(m))}</div></button>`).join('') || '<div class="empty" style="grid-column:1/-1">Nenhuma mídia.</div>';
+  }
+  $('mq').oninput = renderMedia;
+  $('mFilter').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; mf = b.dataset.f; $('mFilter').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); renderMedia(); };
+  $('mGrid').onclick = (e) => {
+    const b = e.target.closest('.tile');
+    if (!b) return;
+    const m = media.find((x) => x.url === b.dataset.u);
+    const item = { kind: 'media', title: mName(m), text: JSON.stringify({ type: m.type, url: m.url, name: mName(m), after: m.type === 'video' ? 'tema' : 'stop' }) };
+    sheet(mName(m), m.type === 'video' ? 'Vídeo' : m.type === 'audio' ? 'Áudio' : 'Imagem', [
+      { ic: '▶', label: m.type === 'image' ? 'Mostrar no telão' : 'Pôr no telão (aperte ▶ para tocar)', cls: 'p', fn: () => { cmd({ type: 'media', url: m.url, mtype: m.type, name: mName(m) }); setTimeout(() => showTab('agora'), 150); } },
+      { ic: '⤵', label: 'Pôr no culto, depois do atual', fn: () => addToService(item, true) },
+      { ic: '+', label: 'Pôr no fim do culto', fn: () => addToService(item, false) },
+    ]);
+  };
+
+  // ---------------- MAIS
+  async function loadThemes() {
+    const list = await api('/api/themes').catch(() => []);
+    const all = [...(Array.isArray(list) ? list : []).map((t) => ({ id: t.id, name: '★ ' + t.name })), ...THEMES.map((t) => ({ id: t.id, name: t.name }))];
+    $('themeGrid').innerHTML = all.slice(0, 60).map((t) => `<button class="btn ${raw?.themeId === t.id ? 'p' : ''}" data-t="${esc(t.id)}" style="text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name || t.id)}</button>`).join('') || '<div class="hint">Os temas são criados no computador.</div>';
+  }
+  $('themeGrid').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; cmd({ type: 'theme', value: b.dataset.t }); $('themeGrid').querySelectorAll('.btn').forEach((x) => x.classList.toggle('p', x === b)); };
   $('modes').onclick = (e) => e.target.dataset.mode && cmd({ type: 'mode', value: e.target.dataset.mode });
-  $('msgSend').onclick = () => cmd({ type: 'message', value: $('msgIn').value });
+  $('lyStyle').onclick = (e) => e.target.dataset.v && cmd({ type: 'lyric-style', value: e.target.dataset.v });
+  $('mWaiting').onclick = () => cmd({ type: 'waiting' });
+  $('mGrid2').onclick = () => cmd({ type: 'test-grid', value: !raw?.testGrid });
+  $('msgSend').onclick = () => { cmd({ type: 'message', value: $('msgIn').value }); toast('Recado enviado ao palco'); };
   $('msgClear').onclick = () => { $('msgIn').value = ''; cmd({ type: 'message', value: '' }); };
-
-  async function loadService() {
-    serviceId = state?.serviceId;
-    if (!serviceId) {
-      const list = await (await fetch('/api/services')).json();
-      serviceId = list[0]?.id;
+  $('optMirror').checked = opt.mirror;
+  $('optVib').checked = opt.vib;
+  $('optWake').checked = opt.wake;
+  $('optMirror').onchange = () => { opt.mirror = $('optMirror').checked; SS('mirror', opt.mirror); setMirror(); };
+  $('optVib').onchange = () => { opt.vib = $('optVib').checked; SS('vib', opt.vib); };
+  // tela acesa: Wake Lock quando o navegador deixa; senão um vídeo mudo invisível em loop (truque comum)
+  let lock = null, keepVid = null;
+  async function wake(on) {
+    try { lock?.release?.(); } catch {}
+    lock = null;
+    keepVid?.pause();
+    if (!on) return;
+    try { if (navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); $('wakeInfo').textContent = 'Ligado'; return; } } catch {}
+    if (!keepVid) {
+      keepVid = document.createElement('video');
+      keepVid.muted = true; keepVid.playsInline = true; keepVid.loop = true; keepVid.setAttribute('playsinline', '');
+      keepVid.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+      const c = document.createElement('canvas'); c.width = c.height = 2;
+      try { keepVid.srcObject = c.captureStream(1); } catch {}
+      document.body.appendChild(keepVid);
     }
-    if (!serviceId) return ($('culto').innerHTML = '<div class="sub">Nenhum culto montado</div>');
-    const svc = await (await fetch('/api/services/' + serviceId)).json();
-    $('culto').innerHTML = `<div class="sub">${esc(svc.title)}</div>` + svc.items
-      .map((it) => `<button class="item ${state?.itemId === it.id ? 'on' : ''}" data-id="${it.id}"><div class="t">${esc(it.kind === 'song' ? it.song_title : it.title || 'Aviso')}</div><div class="a">${esc(it.kind === 'song' ? it.song_artist || '' : 'Aviso')}</div></button>`)
-      .join('');
-    $('culto').querySelectorAll('.item').forEach((b) => (b.onclick = () => {
-      if (!state?.serviceId) cmd({ type: 'service', id: serviceId });
-      cmd({ type: 'item', id: +b.dataset.id });
-      document.querySelector('[data-tab=slides]').click();
-    }));
+    keepVid.play().then(() => ($('wakeInfo').textContent = 'Ligado'), () => ($('wakeInfo').textContent = 'Toque em qualquer botão para ativar'));
   }
+  $('optWake').onchange = () => { opt.wake = $('optWake').checked; SS('wake', opt.wake); wake(opt.wake); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && opt.wake) wake(true); });
+  document.addEventListener('click', function once() { if (opt.wake && !lock && keepVid?.paused !== false) wake(true); document.removeEventListener('click', once); });
+  if (opt.wake) wake(true);
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('installHint').hidden = true;
 
+  // ---------------- estado ao vivo
+  socket.on('connect', () => $('conn').classList.remove('off'));
+  socket.on('disconnect', () => { $('conn').classList.add('off'); $('sub').textContent = 'Sem conexão… verifique o Wi-Fi'; });
+  socket.on('service-changed', ({ id }) => { if (tab === 'culto' && id === svcId) loadService(true); });
   socket.on('state', (s0) => {
+    raw = s0;
     // congelado com letra no telão: o celular passa os trechos DO TELÃO
     const onScreen = !!(s0.frozen && s0.screen?.navigable);
-    const s = onScreen ? { ...s0, slides: s0.screen.slides, index: s0.screen.index, total: s0.screen.total, title: s0.screen.title, slide: s0.screen.slide, itemId: 'tela:' + s0.screen.itemId, songId: null } : s0;
-    const go = (i) => cmd(onScreen ? { type: 'screen-goto', index: i } : { type: 'goto', index: i });
-    const changedSong = !state || state.itemId !== s.itemId || state.songId !== s.songId || state.total !== s.total;
+    const s = onScreen ? { ...s0, slides: s0.screen.slides, index: s0.screen.index, total: s0.screen.total, title: s0.screen.title, slide: s0.screen.slide, itemId: 'tela:' + s0.screen.itemId, songId: null, onScreen } : { ...s0, onScreen };
     state = s;
-    $('title').textContent = s.title || 'Nada selecionado';
-    renderProgress($('prog'), { slides: s.slides, index: s.index, onPick: go });
-    $('sub').textContent = onScreen ? `No telão (congelado) · ${s.index + 1} de ${s.total}` : s.total ? `Slide ${s.index + 1} de ${s.total}` : 'Escolha um louvor na aba Culto';
-    $('black').classList.toggle('on', s.black);
-    $('freeze').classList.toggle('on', !!s.frozen);
-    $('freeze').textContent = s.frozen ? 'Soltar no telão' : 'Congelar';
-    $('frz').classList.toggle('on', !!s.frozen);
-    $('base').classList.toggle('on', !!s.showBase);
-    const p = s.player;
-    const showMedia = p && (p.status === 'playing' || (p.itemId && p.itemId === s.itemId) || s.slide?.url === p.url);
-    $('media').classList.toggle('on', !!showMedia);
-    if (showMedia) { $('mname').textContent = p.name || 'Vídeo'; $('mplay').textContent = p.status === 'playing' ? '❚❚' : '▶'; }
-    $('clear').classList.toggle('on', s.clear);
-    document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.mode));
-    if (changedSong) {
-      $('slides').innerHTML = s.slides
-        .map((sl) => `<button class="slide" data-i="${sl.index}"><div class="n">${esc(sl.name)}${sl.parts > 1 ? ` · ${sl.part}/${sl.parts}` : ''}</div><div class="t">${esc(stripMarkup(sl.preview))}</div></button>`)
-        .join('');
-      $('slides').querySelectorAll('.slide').forEach((b) => (b.onclick = () => go(+b.dataset.i)));
-    }
-    $('slides').querySelectorAll('.slide').forEach((b) => b.classList.toggle('on', +b.dataset.i === s.index));
-    const on = $('slides').querySelector('.slide.on');
-    if (on && changedSong) on.scrollIntoView({ block: 'center' });
+    $('title').textContent = s.title || 'Nada no telão';
+    $('smTitle').textContent = s.title || '';
+    renderProgress($('prog'), { slides: s.slides, index: s.index, onPick: goto });
+    $('sub').textContent = s.total ? `${onScreen ? 'No telão (congelado) · ' : ''}${s.index + 1} de ${s.total}` : 'Escolha em Culto ou Louvores';
+    const nx = s.slides[s.index + 1];
+    const nextTxt = nx ? (nx.name ? nx.name + ': ' : '') + stripMarkup(nx.preview || nx.text || '') : s.total ? 'Fim — o próximo item do culto' : '—';
+    $('nextTx').textContent = nextTxt;
+    $('smNext').textContent = nextTxt;
+    const f = [];
+    if (s0.black) f.push('<span class="flag">TELA PRETA</span>');
+    if (s0.clear) f.push('<span class="flag o">SEM LETRA</span>');
+    if (s0.frozen) f.push('<span class="flag b">CONGELADO</span>');
+    if (s0.logo) f.push('<span class="flag g">LOGO</span>');
+    if (s0.showBase) f.push('<span class="flag b">CARTAZ</span>');
+    $('flags').innerHTML = f.join('');
+    $('mirror').classList.toggle('live', !!s.total && !s0.black);
+    $('qBlack').classList.toggle('on', !!s0.black);
+    $('smBlack').style.background = s0.black ? 'var(--red)' : '';
+    $('qClear').classList.toggle('on', !!s0.clear);
+    $('qLogo').classList.toggle('on', !!s0.logo);
+    $('qBase').classList.toggle('on', !!s0.showBase);
+    $('qFreeze').classList.toggle('on', !!s0.frozen);
+    $('qFreeze').lastChild.textContent = s0.frozen ? 'Soltar' : 'Congelar';
+    const p = s0.player;
+    const showP = p && (p.status === 'playing' || (p.itemId && p.itemId === s0.itemId) || s0.slide?.url === p.url);
+    $('player').classList.toggle('on', !!showP);
+    if (showP) { $('pName').textContent = p.name || 'Vídeo'; $('pPlay').textContent = p.status === 'playing' ? '❚❚' : '▶'; }
+    document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s0.mode));
+    document.querySelectorAll('#lyStyle button').forEach((b) => b.classList.toggle('on', b.dataset.v === (s0.lyricStyle || 'arte')));
+    $('mGrid2').classList.toggle('p', !!s0.testGrid);
+    $('mWaiting').classList.toggle('p', !!s0.waiting);
+    renderAgora();
+    if (tab === 'culto' && svc) { if (s0.serviceId && s0.serviceId !== svcId && !LS('svc', null)) loadService(); else renderService(); }
   });
   // depois de uma atualização do sistema, recarrega para pegar a versão nova
-  { const s2 = io(); s2.on('updating', () => setTimeout(function w() { fetch('/api/info', { cache: 'no-store' }).then(() => location.reload(), () => setTimeout(w, 1500)); }, 3000)); }
+  socket.on('updating', () => setTimeout(function w() { fetch('/api/info', { cache: 'no-store' }).then(() => location.reload(), () => setTimeout(w, 1500)); }, 3000));
 </script>
 </body>
 </html>
