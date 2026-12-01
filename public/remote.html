@@ -93,7 +93,19 @@
   .quick button span { display: block; font-size: 16px; margin-bottom: 2px; }
   .quick button.on { background: var(--red); color: #fff; }
   .quick #qFreeze.on { background: var(--cyan); } .quick #qLogo.on { background: #2d7a46; } .quick #qBase.on { background: var(--acc); }
-  .nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 7px; }
+  .nav { display: grid; grid-template-columns: 1fr 64px 1.6fr; gap: 7px; }
+  .nav .mic { background: #7a2bd1; color: #fff; font-size: 24px; padding: 0; border-radius: 50%; width: 64px; height: 64px; align-self: center; box-shadow: 0 4px 16px #7a2bd166; }
+  #voiceSheet .vstat { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mut); min-height: 20px; }
+  #voiceSheet .vstat i { width: 10px; height: 10px; border-radius: 50%; background: #7a2bd1; flex: none; }
+  #voiceSheet .vstat.on i { background: var(--red); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; transform: scale(1.4); } }
+  #vIn { font-size: 17px !important; padding: 14px !important; }
+  .vres { background: var(--card); border-radius: 11px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+  .vres b { color: #fff; } .vres.err { color: #ffb3b5; }
+  .vres .alts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .vres .alts button { border: 1px solid var(--line); background: var(--card2); color: #dde; border-radius: 999px; padding: 6px 10px; font-size: 12.5px; }
+  .vlog { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mut); }
+  .vtip { font-size: 12.5px; color: var(--mut); line-height: 1.45; background: #151f30; border-radius: 10px; padding: 9px 11px; }
   .nav button { border: 0; border-radius: 13px; font-weight: 700; font-size: 18px; padding: 17px 4px; background: var(--card2); }
   .nav .nx { background: var(--acc); color: #fff; font-size: 21px; }
   /* folha (menu de baixo) */
@@ -209,7 +221,7 @@
     <button id="qBase"><span>▣</span>Cartaz</button>
     <button id="qFreeze"><span>❄</span>Congelar</button>
   </div>
-  <div class="nav"><button id="prev">◀ Voltar</button><button class="nx" id="next">Próximo ▶</button></div>
+  <div class="nav"><button id="prev">◀ Voltar</button><button class="mic" id="micBtn" aria-label="Comando de voz">🎤</button><button class="nx" id="next">Próximo ▶</button></div>
 </footer>
 
 <!-- menu de opções -->
@@ -231,11 +243,22 @@
   <div class="bar"><button class="btn w" id="ntCancel">Cancelar</button><button class="btn w" id="ntAdd">Só pôr no culto</button><button class="btn p w" id="ntShow">Pôr e projetar</button></div>
 </div>
 
+<!-- comando de voz -->
+<div class="sheet" id="voiceSheet">
+  <h3>Comando de voz</h3>
+  <div class="vstat" id="vStat"><i></i><span id="vStatTx"></span></div>
+  <div class="search"><input id="vIn" placeholder="Fale: “Salmo 23”, “refrão”, “Santo És”" autocomplete="off" autocorrect="off" enterkeyhint="go"></div>
+  <div id="vRes"></div>
+  <div class="chips" id="vEx"></div>
+  <div class="vtip" id="vTip"></div>
+  <div class="bar"><button class="btn w" id="vClose">Fechar</button><button class="btn w" id="vListen" hidden>🎤 Ouvir de novo</button><button class="btn p w" id="vGo">Fazer</button></div>
+</div>
+
 <div id="stageMode">
   <div class="sm-top"><b id="smTitle"></b><button id="smBlack">Tela preta</button><button id="smClose">Fechar</button></div>
   <div class="sm-pv"><iframe id="smFrame" title="Telão" src="about:blank"></iframe></div>
   <div class="sm-next"><b>Próximo</b><span id="smNext"></span></div>
-  <div class="sm-nav"><button id="smPrev">◀</button><button class="nx" id="smNextBtn">Próximo ▶</button></div>
+  <div class="sm-nav" style="grid-template-columns:1fr 70px 2fr"><button id="smPrev">◀</button><button id="smMic" style="background:#7a2bd1;font-size:26px;padding:0">🎤</button><button class="nx" id="smNextBtn">Próximo ▶</button></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -245,6 +268,7 @@
   import { refText } from '/shared/bible.js';
   import { renderProgress, PROGRESS_CSS } from '/shared/progress.js';
   import { THEMES } from '/shared/themes.js';
+  import { parseVoice, norm, VOICE_EXAMPLES } from '/shared/voice.js';
   document.head.insertAdjacentHTML('beforeend', `<style>${PROGRESS_CSS}.prog-meta{display:none}</style>`);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -552,6 +576,168 @@
   document.addEventListener('click', function once() { if (opt.wake && !lock && keepVid?.paused !== false) wake(true); document.removeEventListener('click', once); });
   if (opt.wake) wake(true);
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('installHint').hidden = true;
+
+  // ---------------- COMANDO DE VOZ
+  // Dois jeitos: (1) o microfone do teclado do celular (funciona sempre, até sem HTTPS);
+  // (2) o reconhecimento do navegador, quando ele permite (só em endereço seguro).
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const nativeOk = !!SR && window.isSecureContext;
+  let rec = null, listening = false, vT = null;
+  $('vEx').innerHTML = VOICE_EXAMPLES.map((x) => `<button>${esc(x)}</button>`).join('');
+  $('vEx').onclick = (e) => { const b = e.target.closest('button'); if (b) { $('vIn').value = b.textContent; runVoice(); } };
+  $('vTip').innerHTML = nativeOk ? 'Fale depois do sinal. Pode falar o nome do louvor, a referência da Bíblia ou um comando.' : 'Toque no <b>🎤 do teclado</b> do celular e fale. O comando roda sozinho quando você para de falar (ou toque em <b>Fazer</b>).';
+  function vStat(t, on) { $('vStatTx').textContent = t; $('vStat').classList.toggle('on', !!on); }
+  function openVoice() {
+    $('vRes').innerHTML = '';
+    $('vIn').value = '';
+    open('voiceSheet');
+    buzz(10);
+    if (nativeOk) listen();
+    else { vStat('Toque no microfone do teclado e fale'); setTimeout(() => $('vIn').focus(), 60); }
+  }
+  $('micBtn').onclick = openVoice;
+  $('smMic').onclick = () => { $('smClose').click(); openVoice(); };
+  $('vClose').onclick = () => { stopListen(); closeSheets(); };
+  $('vGo').onclick = () => runVoice();
+  $('vListen').hidden = !nativeOk;
+  $('vListen').onclick = () => listen();
+  $('vIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runVoice(); } });
+  // ditado pelo teclado: quando o texto para de mudar por um instante, executa
+  $('vIn').addEventListener('input', () => { clearTimeout(vT); if ($('vIn').value.trim()) vT = setTimeout(runVoice, 1600); });
+  function listen() {
+    try {
+      stopListen();
+      rec = new SR();
+      rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 3;
+      rec.onresult = (e) => {
+        const r = e.results[e.results.length - 1];
+        $('vIn').value = r[0].transcript;
+        if (r.isFinal) { stopListen(); runVoice(); }
+      };
+      rec.onerror = (e) => { vStat(e.error === 'not-allowed' ? 'Microfone bloqueado: use o 🎤 do teclado' : 'Não ouvi. Tente de novo.'); listening = false; if (e.error === 'not-allowed') $('vIn').focus(); };
+      rec.onend = () => { if (listening) vStat('Pronto'); listening = false; };
+      rec.start();
+      listening = true;
+      vStat('Ouvindo…', true);
+    } catch { vStat('Use o 🎤 do teclado'); $('vIn').focus(); }
+  }
+  function stopListen() { listening = false; try { rec?.stop(); } catch {} vStat(''); }
+
+  const NUM_IN = (s) => +((s || '').match(/\d+/) || [])[0] || null;
+  function findSection(name, n) {
+    const sl = state?.slides || [];
+    const pref = { refrao: /^(refrao|coro|chorus)/, pre: /^pre/, ponte: /^(ponte|bridge)/, verso: /^(verso|estrofe|verse|v\d)/, final: /^(final|tag|outro|fim)/, intro: /^intro/ }[name];
+    const ok = (x) => x.part == null || x.part === 1;
+    const hits = sl.filter((x) => ok(x) && pref?.test(norm(x.name)) && (n == null || NUM_IN(x.name) === n || (n === 1 && NUM_IN(x.name) == null)));
+    if (!hits.length) return null;
+    return hits.find((x) => x.index > state.index) || hits[0];
+  }
+  async function nextItemBy(dir) {
+    const sid = raw?.serviceId;
+    if (!sid) return null;
+    const s = await api('/api/services/' + sid);
+    const items = s.items.filter((x) => x.kind !== 'block');
+    const i = items.findIndex((x) => x.id === raw.itemId);
+    return items[i + dir] || null;
+  }
+  function vSay(html, err, alts) {
+    $('vRes').innerHTML = `<div class="vres ${err ? 'err' : ''}">${html}${alts?.length ? `<div class="alts">${alts.map((a, i) => `<button data-a="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
+    $('vRes').querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => { alts[+b.dataset.a].fn(); }));
+    buzz(err ? [30, 40, 30] : 20);
+  }
+  const bestSongs = async (q) => {
+    const list = await api('/api/songs?q=' + encodeURIComponent(q)).catch(() => []);
+    const nq = norm(q);
+    list.sort((a, b) => (norm(b.title) === nq) - (norm(a.title) === nq) || (norm(b.title).startsWith(nq)) - (norm(a.title).startsWith(nq)));
+    return list;
+  };
+  async function runVoice() {
+    clearTimeout(vT);
+    const text = $('vIn').value.trim();
+    if (!text) return;
+    const v = parseVoice(text);
+    $('vIn').value = '';
+    if (!v) return;
+    const said = `“${esc(text)}” → `;
+    try {
+      switch (v.type) {
+        case 'next': case 'prev': cmd({ type: v.type }); vSay(said + (v.type === 'next' ? '<b>Próximo</b>' : '<b>Voltou</b>')); break;
+        case 'black': cmd({ type: 'black' }); vSay(said + '<b>Tela preta</b> (fale de novo para voltar)'); break;
+        case 'clear': cmd({ type: 'clear' }); vSay(said + '<b>Sem letra</b>'); break;
+        case 'logo': cmd({ type: 'logo' }); vSay(said + '<b>Logo</b>'); break;
+        case 'base': if (raw?.base) { cmd({ type: 'base-show' }); vSay(said + '<b>Cartaz</b>'); } else vSay(said + 'nenhum cartaz fixado', true); break;
+        case 'freeze': cmd({ type: 'freeze', value: v.value }); vSay(said + (v.value ? '<b>Telão congelado</b>' : '<b>Telão solto</b>')); break;
+        case 'waiting': cmd({ type: 'waiting' }); vSay(said + '<b>Tela de espera</b>'); break;
+        case 'play': cmd({ type: 'player', action: raw?.player?.status === 'stopped' ? 'restart' : 'play' }); vSay(said + '<b>Tocando</b>'); break;
+        case 'pause': cmd({ type: 'player', action: 'pause' }); vSay(said + '<b>Pausado</b>'); break;
+        case 'restart': cmd({ type: 'player', action: 'restart' }); vSay(said + '<b>Do começo</b>'); break;
+        case 'mode': cmd({ type: 'mode', value: v.value }); vSay(said + '<b>' + { en: 'Inglês', pt: 'Português', 'pt-en': 'Português + inglês' }[v.value] + '</b>'); break;
+        case 'style': cmd({ type: 'lyric-style', value: v.value }); vSay(said + '<b>Letra ' + (v.value === 'simples' ? 'simples' : 'estilizada') + '</b>'); break;
+        case 'section': {
+          const hit = findSection(v.name, v.n);
+          if (!hit) { vSay(said + 'não achei essa parte no louvor do telão', true); break; }
+          goto(hit.index);
+          vSay(said + '<b>' + esc(hit.name) + '</b>');
+          break;
+        }
+        case 'item': {
+          const it = await nextItemBy(v.dir);
+          if (!it) { vSay(said + (raw?.serviceId ? 'não tem ' + (v.dir > 0 ? 'próximo' : 'anterior') + ' no culto' : 'nenhum culto no ar'), true); break; }
+          cmd({ type: 'item', id: it.id });
+          vSay(said + '<b>' + esc(itemName(it)) + '</b>');
+          break;
+        }
+        case 'bible': {
+          cmd({ type: 'bible', book: v.book, chapter: v.chapter, verse: v.verse });
+          vSay(said + '<b>' + esc(refText(v.book, v.chapter, v.verse)) + '</b> no telão · fale “próximo” para o versículo seguinte');
+          break;
+        }
+        case 'theme': {
+          const list = await api('/api/themes').catch(() => []);
+          const all = [...(Array.isArray(list) ? list : []), ...THEMES];
+          const q = norm(v.q);
+          const t = all.find((x) => norm(x.name) === q) || all.find((x) => norm(x.name).includes(q)) || all.find((x) => q.split(' ').every((w) => norm(x.name).includes(w)));
+          if (!t) { vSay(said + 'não achei o tema “' + esc(v.q) + '”', true); break; }
+          cmd({ type: 'theme', value: t.id });
+          vSay(said + 'tema <b>' + esc(t.name) + '</b>');
+          break;
+        }
+        case 'media': {
+          if (!media.length) media = await api('/api/media').catch(() => []);
+          const q = norm(v.q);
+          const match = (m) => q.split(' ').every((w) => norm(mName(m)).includes(w));
+          let ok = media.filter((m) => (!v.kind || m.type === v.kind) && match(m));
+          if (!ok.length) ok = media.filter(match);
+          const m = ok[0];
+          if (!m) { vSay(said + 'não achei “' + esc(v.q) + '” na Mídia', true); break; }
+          cmd({ type: 'media', url: m.url, mtype: m.type, name: mName(m) });
+          vSay(said + '<b>' + esc(mName(m)) + '</b> no telão' + (m.type !== 'image' ? ' · fale “toca” para começar' : ''), false, ok.slice(1, 4).map((x) => ({ label: mName(x), fn: () => { cmd({ type: 'media', url: x.url, mtype: x.type, name: mName(x) }); vSay('<b>' + esc(mName(x)) + '</b> no telão'); } })));
+          break;
+        }
+        case 'add': {
+          const list = await bestSongs(v.q);
+          if (!list.length) { vSay(said + 'não achei o louvor “' + esc(v.q) + '”', true); break; }
+          await addToService({ kind: 'song', song_id: list[0].id }, true);
+          vSay(said + '<b>' + esc(list[0].title) + '</b> entra depois do atual', false, list.slice(1, 4).map((x) => ({ label: 'Era: ' + x.title, fn: () => addToService({ kind: 'song', song_id: x.id }, true).then(() => vSay('<b>' + esc(x.title) + '</b> entra depois do atual')) })));
+          break;
+        }
+        case 'song': {
+          const list = await bestSongs(v.q);
+          if (!list.length) { vSay(said + 'não achei louvor com “' + esc(v.q) + '”. Tente o nome ou um pedaço da letra.', true); break; }
+          const liveSvc = raw?.serviceId ? (svc?.id === raw.serviceId ? svc : await api('/api/services/' + raw.serviceId).catch(() => null)) : null;
+          const project = (s) => {
+            // se está no culto no ar, abre pelo culto (mantém a ordem); senão, direto da biblioteca
+            const inSvc = liveSvc?.items.find((x) => x.song_id === s.id);
+            cmd(inSvc ? { type: 'item', id: inSvc.id } : { type: 'song', id: s.id });
+          };
+          project(list[0]);
+          vSay(said + '<b>' + esc(list[0].title) + '</b> no telão', false, list.slice(1, 5).map((x) => ({ label: 'Era: ' + x.title, fn: () => { project(x); vSay('<b>' + esc(x.title) + '</b> no telão'); } })));
+          break;
+        }
+      }
+    } catch (e) { vSay(esc(e.message), true); }
+    if (!nativeOk) setTimeout(() => $('vIn').focus(), 50);
+  }
 
   // ---------------- estado ao vivo
   socket.on('connect', () => $('conn').classList.remove('off'));
