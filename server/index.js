@@ -1930,6 +1930,15 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       sound: !!o.sound,
     };
   };
+  // Piloto automático (teste): o celular manda o que ouviu e o que decidiu, para ajustar depois
+  app.post('/api/piloto/log', wrap((req, res) => {
+    const dir = path.join(dataDir, 'piloto');
+    fs.mkdirSync(dir, { recursive: true });
+    const day = new Date().toISOString().slice(0, 10);
+    const ev = (Array.isArray(req.body.events) ? req.body.events : []).slice(-3000);
+    fs.appendFileSync(path.join(dir, day + '.jsonl'), JSON.stringify({ at: new Date().toISOString(), title: String(req.body.title || '').slice(0, 120), settings: req.body.settings || {}, slides: (req.body.slides || []).slice(0, 200), events: ev }) + '\n');
+    ok(res, { saved: ev.length });
+  }));
   app.get('/api/outputs', (req, res) => ok(res, readOutputs()));
   app.put('/api/outputs/:id', wrap((req, res) => {
     const o = cleanOutput({ ...(req.body || {}), id: req.params.id });

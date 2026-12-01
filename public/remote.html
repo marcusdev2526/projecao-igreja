@@ -90,6 +90,19 @@
   .tile.on { border-color: var(--live); }
   .tile .th { height: 0; padding-bottom: 56.25%; background: #000 center / cover no-repeat; display: grid; font-size: 18px; color: #fff8; position: relative; }
   .tile .th > * { position: absolute; inset: 0; }
+  .pilot-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; border: 1px dashed #3a4a63; background: none; color: #b9c3d3; border-radius: 9px; padding: 8px; font-size: 12.5px; font-weight: 600; }
+  .pilot { background: linear-gradient(160deg, #1a1536, #0e1522); border: 1px solid #3b2f7a; border-radius: 11px; padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; }
+  .pilot[hidden], .pilot-btn[hidden] { display: none; }
+  .pl-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .pl-h b { flex: none; } .pl-h span { flex: 1; font-size: 11.5px; color: #b9b3e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-h button { border: 0; background: var(--red); color: #fff; border-radius: 7px; padding: 5px 10px; font-weight: 700; font-size: 12px; }
+  .pl-bar { height: 6px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+  .pl-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7a3fe0, #3ddc84); transition: width .25s; }
+  .pl-heard { font-size: 12px; color: #d8d3ff; min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+  .pilot .seg button { padding: 6px 2px; font-size: 11.5px; }
+  .pl-dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; animation: pulse 1.2s infinite; flex: none; }
+  .nav .nx.suggest { animation: sug .5s 3; box-shadow: 0 0 0 3px #3ddc84; }
+  @keyframes sug { 50% { transform: scale(1.04); } }
   .tile .th .ty { inset: auto 3px 3px auto; }
   .tile .th video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .tile .th .ty { position: absolute; right: 3px; bottom: 3px; font-size: 9px; background: #000a; border-radius: 3px; padding: 0 4px; color: #fff; }
@@ -194,6 +207,14 @@
 <main id="main">
   <!-- AGORA: trechos do que está no telão -->
   <section class="pane" id="agora">
+    <button class="pilot-btn" id="pilotOn">🎧 Piloto automático (teste) · passa a letra seguindo a voz</button>
+    <div class="pilot" id="pilot" hidden>
+      <div class="pl-h"><i class="pl-dot"></i><b>Piloto automático</b><span id="plStat">Ouvindo…</span><button id="plStop">Parar</button></div>
+      <div class="pl-bar"><i id="plProg"></i></div>
+      <div class="pl-heard" id="plHeard">&nbsp;</div>
+      <div class="seg" id="plMode"><button data-m="auto">Passa sozinho</button><button data-m="sug">Só avisa</button></div>
+      <div class="seg" id="plLevel"><button data-l="cedo">Passar cedo</button><button data-l="normal">Normal</button><button data-l="tarde">Bem no fim</button></div>
+    </div>
     <div class="player" id="player"><span class="nm" id="pName"></span><button id="pBack">−10</button><button class="pp" id="pPlay">▶</button><button id="pFwd">+10</button><button id="pRestart" title="Do começo">⟲</button></div>
     <div class="chips" id="secChips"></div>
     <div id="slides" style="display:flex;flex-direction:column;gap:7px"></div>
@@ -314,6 +335,7 @@
   import { renderProgress, PROGRESS_CSS } from '/shared/progress.js';
   import { THEMES } from '/shared/themes.js';
   import { parseVoice, norm, VOICE_EXAMPLES } from '/shared/voice.js';
+  import { makeFollower } from '/shared/follow.js';
   document.head.insertAdjacentHTML('beforeend', `<style>${PROGRESS_CSS}.prog-meta{display:none}</style>`);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -789,6 +811,7 @@
   $('vSecure')?.addEventListener('click', () => { location.href = 'https://' + location.host + '/remote.html?voz=1'; });
   function vStat(t, on) { $('vStatTx').textContent = t; $('vStat').classList.toggle('on', !!on); }
   function openVoice() {
+    if (PL.on) plStop();
     $('vRes').innerHTML = '';
     $('vIn').value = '';
     open('voiceSheet');
@@ -941,6 +964,80 @@
     if (!nativeOk) setTimeout(() => $('vIn').focus(), 50);
   }
 
+  // ---------------- PILOTO AUTOMÁTICO (teste): segue a voz e passa a letra
+  const PL = { on: false, rec: null, f: makeFollower({ level: LS('plLevel', 'normal') }), mode: LS('plMode', 'auto'), key: '', sess: 0, log: [], lastLog: 0, title: '' };
+  const plSlides = () => (state?.slides || []).map((x) => stripMarkup(x.preview || x.text || ''));
+  function plPaintSeg() {
+    $('plMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === PL.mode));
+    $('plLevel').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.l === PL.f.level));
+  }
+  $('plMode').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; PL.mode = b.dataset.m; SS('plMode', PL.mode); plPaintSeg(); };
+  $('plLevel').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; PL.f.level = b.dataset.l; SS('plLevel', PL.f.level); plPaintSeg(); };
+  function plSync() {
+    if (!PL.on || !state) return;
+    const key = JSON.stringify([state.itemId, state.songId, state.total, state.title]);
+    if (key !== PL.key) { PL.key = key; PL.f.setSlides(plSlides(), state.index); PL.title = state.title || ''; }
+    else PL.f.setIndex(state.index);
+  }
+  function plStart() {
+    if (!nativeOk) {
+      sheet('Piloto automático', 'Precisa do microfone direto do celular', [
+        { ic: '🎤', label: 'Ativar microfone neste celular', cls: 'p', fn: () => { location.href = 'https://' + location.host + '/remote.html'; } },
+      ]);
+      return;
+    }
+    if (!state?.total) return toast('Ponha um louvor no telão primeiro');
+    PL.on = true; PL.key = ''; PL.log = [];
+    $('pilot').hidden = false; $('pilotOn').hidden = true;
+    plPaintSeg(); plSync();
+    wake(true);
+    plListen();
+    buzz(20);
+  }
+  function plListen() {
+    if (!PL.on) return;
+    try {
+      const rec = new SR();
+      PL.rec = rec;
+      const sess = ++PL.sess;
+      rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (e) => {
+        const i = e.results.length - 1;
+        const text = e.results[i][0].transcript;
+        plHear(text, sess + ':' + i);
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { $('plStat').textContent = 'Microfone bloqueado: libere nas permissões'; plStop(); }
+        else if (e.error === 'network') $('plStat').textContent = 'Sem internet para reconhecer a voz';
+      };
+      rec.onend = () => { if (PL.on && PL.rec === rec) setTimeout(plListen, 150); }; // o celular para depois de um silêncio: religa
+      rec.start();
+      $('plStat').textContent = 'Ouvindo… cante normalmente';
+    } catch (err) { $('plStat').textContent = 'Não deu para ouvir: ' + err.message; }
+  }
+  function plHear(text, id) {
+    plSync();
+    const r = PL.f.hear(text, id);
+    $('plHeard').textContent = r.heard || text.slice(-60);
+    $('plProg').style.width = Math.round(Math.min(1, r.prog || 0) * 100) + '%';
+    const now = Date.now();
+    if (r.type === 'move' || now - PL.lastLog > 900) { PL.lastLog = now; PL.log.push({ t: now, idx: state?.index, heard: (r.heard || '').slice(-120), prog: +(r.prog || 0).toFixed(2), move: r.type === 'move' ? r.to : undefined, why: r.why }); }
+    if (r.type !== 'move') return;
+    if (PL.mode === 'auto') { goto(r.to); $('plStat').textContent = '→ ' + (state.slides[r.to]?.name || 'próximo') + ' (' + r.why + ')'; }
+    else { $('next').classList.remove('suggest'); void $('next').offsetWidth; $('next').classList.add('suggest'); buzz([20, 60, 20]); $('plStat').textContent = 'Hora de passar! (' + r.why + ')'; PL.f.setIndex(state.index, true); }
+  }
+  function plStop() {
+    PL.on = false;
+    try { PL.rec?.stop(); } catch {}
+    PL.rec = null;
+    $('pilot').hidden = true; $('pilotOn').hidden = false;
+    if (!opt.wake) wake(false);
+    if (PL.log.length > 3) api('/api/piloto/log', { method: 'POST', body: { title: PL.title, settings: { mode: PL.mode, level: PL.f.level }, slides: plSlides(), events: PL.log } }).catch(() => {});
+    PL.log = [];
+  }
+  $('pilotOn').onclick = plStart;
+  $('plStop').onclick = plStop;
+
   // ---------------- estado ao vivo
   socket.on('connect', () => $('conn').classList.remove('off'));
   socket.on('disconnect', () => { $('conn').classList.add('off'); $('sub').textContent = 'Sem conexão… verifique o Wi-Fi'; });
@@ -990,6 +1087,7 @@
     $('mGrid2').classList.toggle('p', !!s0.testGrid);
     $('mWaiting').classList.toggle('p', !!s0.waiting);
     renderAgora();
+    plSync();
     if (tab === 'culto' && svc) { if (s0.serviceId && s0.serviceId !== svcId && !LS('svc', null)) loadService(); else renderService(); }
   });
   // depois de uma atualização do sistema, recarrega para pegar a versão nova
