@@ -30,7 +30,7 @@ jobs:
           node -e "const {execSync}=require('child_process');const sha=process.env.GITHUB_SHA;const date=execSync('git log -1 --format=%cI').toString().trim();const message=execSync('git log -1 --format=%s').toString().trim();require('fs').writeFileSync('version.json',JSON.stringify({sha,date,message,updatedAt:new Date().toISOString()},null,2))"
       - name: Montar o instalador
         run: npx electron-builder --win nsis --x64 --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: instalador-windows
           path: dist/*.exe
