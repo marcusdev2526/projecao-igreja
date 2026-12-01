@@ -178,6 +178,9 @@
     <div class="search"><input id="sq" placeholder="Buscar louvor: nome, artista ou trecho" autocomplete="off" enterkeyhint="search"></div>
     <div class="hint" id="sqHint">Toque num louvor para projetar agora, pôr no culto ou corrigir a letra.</div>
     <div id="songList" style="display:flex;flex-direction:column;gap:7px"></div>
+    <div id="webBox" style="display:flex;flex-direction:column;gap:7px"></div>
+    <div class="bar"><button class="btn w" id="webBtn">🌐 Buscar na internet</button><button class="btn w" id="pasteBtn">✎ Colar letra nova</button></div>
+    <div class="hint">O louvor importado vai direto para a biblioteca do <b>computador</b> (nada fica salvo no celular).</div>
   </section>
 
   <!-- BÍBLIA -->
@@ -234,6 +237,13 @@
   <textarea id="edSrc" class="field" spellcheck="false" style="width:100%;background:var(--card);border:1px solid #2a2f37;border-radius:10px;color:#fff;padding:10px"></textarea>
   <div class="bar"><button class="btn w" id="edCancel">Cancelar</button><button class="btn p w" id="edSave">Salvar</button></div>
 </div>
+<!-- louvor novo (colar letra) -->
+<div class="sheet" id="newSheet">
+  <h3>Louvor novo</h3>
+  <div class="sub">Cole a letra. A primeira linha vira o título. Linha em branco separa as partes. Salva no computador.</div>
+  <textarea id="nwSrc" spellcheck="false" style="width:100%;min-height:45dvh;background:var(--card);border:1px solid #2a2f37;border-radius:10px;color:#fff;padding:10px;font:14px/1.45 Inter,sans-serif" placeholder="Nome do louvor&#10;Artista: (opcional)&#10;&#10;[Verso 1]&#10;…&#10;&#10;[Refrão]&#10;…"></textarea>
+  <div class="bar"><button class="btn w" id="nwCancel">Cancelar</button><button class="btn w" id="nwSave">Salvar</button><button class="btn p w" id="nwShow">Salvar e projetar</button></div>
+</div>
 <!-- aviso rápido -->
 <div class="sheet" id="noticeSheet">
   <h3>Aviso rápido</h3>
@@ -251,7 +261,7 @@
   <div id="vRes"></div>
   <div class="chips" id="vEx"></div>
   <div class="vtip" id="vTip"></div>
-  <div class="bar"><button class="btn w" id="vClose">Fechar</button><button class="btn w" id="vListen" hidden>🎤 Ouvir de novo</button><button class="btn p w" id="vGo">Fazer</button></div>
+  <div class="bar"><button class="btn w" id="vClose">Fechar</button><button class="btn w" id="vListen" hidden>🎤 Ouvir</button><button class="btn p w" id="vGo">Fazer</button></div>
 </div>
 
 <div id="stageMode">
@@ -448,7 +458,9 @@
     const q = $('sq').value.trim();
     songs = await api('/api/songs?q=' + encodeURIComponent(q)).catch(() => []);
     $('sqHint').hidden = !!q;
-    $('songList').innerHTML = songs.slice(0, 120).map((s) => `<button class="row ${raw?.songId === s.id ? 'on' : ''}" data-id="${s.id}"><span class="ic">♪</span><span class="tx"><div class="tt">${esc(s.title)}</div><div class="a">${esc([s.artist, s.song_key && 'Tom ' + s.song_key].filter(Boolean).join(' · ') || 'Sem artista')}</div></span></button>`).join('') || '<div class="empty">Nenhum louvor encontrado.</div>';
+    $('songList').innerHTML = songs.slice(0, 120).map((s) => `<button class="row ${raw?.songId === s.id ? 'on' : ''}" data-id="${s.id}"><span class="ic">♪</span><span class="tx"><div class="tt">${esc(s.title)}</div><div class="a">${esc([s.artist, s.song_key && 'Tom ' + s.song_key].filter(Boolean).join(' · ') || 'Sem artista')}</div></span></button>`).join('') || `<div class="empty">Não tem “${esc(q)}” no computador.<br><button class="btn p" id="webNow" style="margin-top:10px">🌐 Buscar na internet e importar</button></div>`;
+    $('webNow')?.addEventListener('click', webSearch);
+    $('webBox').innerHTML = '';
   }
   async function addToService(item, next) {
     if (!svcId) { const list = await api('/api/services').catch(() => []); svcId = raw?.serviceId || list[0]?.id; }
@@ -474,6 +486,51 @@
       { ic: '✎', label: 'Ver / corrigir a letra', fn: () => editSong(s.id) },
     ]);
   };
+  // buscar na internet (o computador busca e guarda; o celular só escolhe)
+  let webRes = [];
+  async function webSearch() {
+    const q = $('sq').value.trim();
+    if (q.length < 2) { toast('Digite o nome do louvor primeiro'); $('sq').focus(); return; }
+    $('webBox').innerHTML = '<div class="empty">Buscando na internet…</div>';
+    try { webRes = await api('/api/lyrics/search?q=' + encodeURIComponent(q)); }
+    catch (e) { $('webBox').innerHTML = `<div class="empty">${esc(e.message || 'Sem internet no computador')}</div>`; return; }
+    $('webBox').innerHTML = `<div class="h2">Na internet</div>` + (webRes.slice(0, 15).map((r, i) => `<button class="row" data-w="${i}"><span class="ic">🌐</span><span class="tx"><div class="tt">${esc(r.title)}</div><div class="a">${esc([r.artist, r.source || r.site].filter(Boolean).join(' · '))}</div></span></button>`).join('') || '<div class="empty">Não achei na internet. Tente outro nome ou um pedaço da letra.</div>');
+  }
+  $('webBtn').onclick = webSearch;
+  async function importWeb(r) {
+    toast('Baixando para o computador…');
+    const j = await api('/api/lyrics/import', { method: 'POST', body: { url: r.url, title: r.title, artist: r.artist } });
+    toast(j.existed ? 'Esse louvor já estava no computador' : '“' + r.title + '” salvo no computador');
+    return j.id;
+  }
+  $('webBox').onclick = (e) => {
+    const b = e.target.closest('[data-w]');
+    if (!b) return;
+    const r = webRes[+b.dataset.w];
+    const run = (after) => importWeb(r).then(after).catch((err) => toast(err.message || 'Não consegui importar'));
+    sheet(r.title, [r.artist, 'da internet'].filter(Boolean).join(' · '), [
+      { ic: '⬇', label: 'Importar para o computador', cls: 'p', fn: () => run(() => loadSongs()) },
+      { ic: '▶', label: 'Importar e projetar agora', fn: () => run((id) => { cmd({ type: 'song', id }); setTimeout(() => showTab('agora'), 300); }) },
+      { ic: '⤵', label: 'Importar e pôr no culto, depois do atual', fn: () => run((id) => addToService({ kind: 'song', song_id: id }, true)) },
+      { ic: '+', label: 'Importar e pôr no fim do culto', fn: () => run((id) => addToService({ kind: 'song', song_id: id }, false)) },
+    ]);
+  };
+  $('sq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !songs.length) webSearch(); });
+  $('pasteBtn').onclick = () => { $('nwSrc').value = $('sq').value.trim() ? $('sq').value.trim() + '\n\n' : ''; open('newSheet'); $('nwSrc').focus(); };
+  $('nwCancel').onclick = closeSheets;
+  async function saveNew(show) {
+    const src = $('nwSrc').value.trim();
+    if (!src) return toast('Cole a letra');
+    try {
+      const { id } = await api('/api/songs', { method: 'POST', body: { source: src, by: 'celular' } });
+      closeSheets();
+      toast('Louvor salvo no computador');
+      if (show) { cmd({ type: 'song', id }); setTimeout(() => showTab('agora'), 200); } else loadSongs();
+    } catch (e) { toast(e.message); }
+  }
+  $('nwSave').onclick = () => saveNew(false);
+  $('nwShow').onclick = () => saveNew(true);
+
   let edId = null;
   async function editSong(id) {
     const s = await api('/api/songs/' + id).catch((e) => toast(e.message));
@@ -585,7 +642,10 @@
   let rec = null, listening = false, vT = null;
   $('vEx').innerHTML = VOICE_EXAMPLES.map((x) => `<button>${esc(x)}</button>`).join('');
   $('vEx').onclick = (e) => { const b = e.target.closest('button'); if (b) { $('vIn').value = b.textContent; runVoice(); } };
-  $('vTip').innerHTML = nativeOk ? 'Fale depois do sinal. Pode falar o nome do louvor, a referência da Bíblia ou um comando.' : 'Toque no <b>🎤 do teclado</b> do celular e fale. O comando roda sozinho quando você para de falar (ou toque em <b>Fazer</b>).';
+  $('vTip').innerHTML = nativeOk
+    ? 'Fale depois do sinal. Pode falar o nome do louvor, a referência da Bíblia ou um comando. Na primeira vez o celular pede para liberar o microfone: toque em <b>Permitir</b>.'
+    : `<b>Jeito 1:</b> toque no <b>🎤 do teclado</b> (embaixo, ao lado da barra de espaço) e fale. Se não aparecer o 🎤, ligue o ditado: iPhone › Ajustes › Geral › Teclado › <b>Ativar Ditado</b>.<br><br><b>Jeito 2 (microfone direto):</b> <button class="btn p" id="vSecure" style="margin-top:6px;width:100%">🎤 Ativar microfone neste celular</button><span style="display:block;margin-top:6px">O celular vai avisar que o endereço “não é privado” (é o computador da igreja, com certificado próprio): toque em <b>Mostrar detalhes › visitar este site</b> (iPhone) ou <b>Avançado › Continuar</b> (Android). É uma vez só.</span>`;
+  $('vSecure')?.addEventListener('click', () => { location.href = 'https://' + location.host + '/remote.html?voz=1'; });
   function vStat(t, on) { $('vStatTx').textContent = t; $('vStat').classList.toggle('on', !!on); }
   function openVoice() {
     $('vRes').innerHTML = '';
@@ -593,13 +653,14 @@
     open('voiceSheet');
     buzz(10);
     if (nativeOk) listen();
-    else { vStat('Toque no microfone do teclado e fale'); setTimeout(() => $('vIn').focus(), 60); }
+    else { vStat('Toque no 🎤 do teclado e fale'); $('vIn').focus(); } // o foco precisa ser no próprio toque (iPhone)
   }
   $('micBtn').onclick = openVoice;
   $('smMic').onclick = () => { $('smClose').click(); openVoice(); };
   $('vClose').onclick = () => { stopListen(); closeSheets(); };
   $('vGo').onclick = () => runVoice();
   $('vListen').hidden = !nativeOk;
+  if (nativeOk && /[?&]voz=1/.test(location.search)) { history.replaceState(null, '', '/remote.html'); setTimeout(() => { open('voiceSheet'); vStat('Toque em 🎤 Ouvir para falar'); }, 600); }
   $('vListen').onclick = () => listen();
   $('vIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runVoice(); } });
   // ditado pelo teclado: quando o texto para de mudar por um instante, executa
@@ -614,7 +675,7 @@
         $('vIn').value = r[0].transcript;
         if (r.isFinal) { stopListen(); runVoice(); }
       };
-      rec.onerror = (e) => { vStat(e.error === 'not-allowed' ? 'Microfone bloqueado: use o 🎤 do teclado' : 'Não ouvi. Tente de novo.'); listening = false; if (e.error === 'not-allowed') $('vIn').focus(); };
+      rec.onerror = (e) => { vStat(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Microfone bloqueado: libere nas permissões do navegador (ou use o 🎤 do teclado)' : e.error === 'network' ? 'Sem internet para reconhecer a voz' : 'Não ouvi. Toque em 🎤 Ouvir.'); listening = false; };
       rec.onend = () => { if (listening) vStat('Pronto'); listening = false; };
       rec.start();
       listening = true;

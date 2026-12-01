@@ -1,6 +1,9 @@
 // Servidor local: API REST + tempo real (Socket.IO) para telão, retorno e celulares.
 import express from 'express';
 import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { loadCert } from './tls.js';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1172,7 +1175,9 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   });
   app.post('/api/songs', wrap((req, res) => {
     if (!String(req.body.source || '').trim()) throw new Error('A letra está vazia');
-    ok(res, { id: repo.createSong(req.body.source, { theme_id: req.body.theme_id }) });
+    const id = repo.createSong(req.body.source, { theme_id: req.body.theme_id });
+    if (req.body.by === 'celular') io.emit('library');
+    ok(res, { id });
   }));
   app.put('/api/songs/:id', wrap((req, res) => {
     repo.updateSong(+req.params.id, req.body.source, { theme_id: req.body.theme_id });
@@ -1246,6 +1251,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (dup && !req.body.force) return ok(res, { id: dup.id, existed: true });
     const id = repo.createSong(source, {});
     queueOfficial(id);
+    io.emit('library');
     ok(res, { id, existed: false });
   }));
   app.post('/api/import/commit', wrap((req, res) => {
@@ -2132,7 +2138,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const ips = lanIps();
     const urls = ips.map((ip) => `http://${ip}:${port}`);
     const remote = (urls[0] || `http://localhost:${port}`) + '/remote.html';
-    ok(res, { urls, remote, qr: await QRCode.toDataURL(remote, { margin: 1, width: 220 }) });
+    ok(res, { urls, remote, secure: ips[0] ? `https://${ips[0]}:${port}/remote.html` : '', qr: await QRCode.toDataURL(remote, { margin: 1, width: 220 }) });
   }));
 
   // Onde o culto estava quando o sistema fechou:
@@ -2170,8 +2176,24 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     console.log('  Não deu para ler o ponto do culto:', e.message);
   }
 
+  // A mesma porta atende http:// e https:// (o celular precisa de https para liberar o microfone).
+  // O primeiro byte da conexão diz qual é: 0x16 = começo de conexão segura.
+  let tlsServer = null;
+  try {
+    tlsServer = https.createServer(loadCert(dataDir, lanIps()), app);
+    io.attach(tlsServer);
+  } catch (e) { console.log('  https indisponível:', e.message); }
+  const front = net.createServer((sock) => {
+    sock.once('data', (buf) => {
+      sock.pause();
+      sock.unshift(buf);
+      (buf[0] === 0x16 && tlsServer ? tlsServer : server).emit('connection', sock);
+      process.nextTick(() => sock.resume());
+    });
+    sock.on('error', () => {});
+  });
   return new Promise((resolve) => {
-    server.on('error', (e) => {
+    front.on('error', (e) => {
       if (e.code === 'EADDRINUSE') {
         console.log(`\n  O sistema já está aberto em outra janela (porta ${port} em uso).`);
         console.log(`  Use a janela que já está aberta e acesse http://localhost:${port}`);
@@ -2180,13 +2202,14 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       }
       throw e;
     });
-    server.listen(port, '0.0.0.0', () => {
+    front.listen(port, '0.0.0.0', () => {
       console.log(`\n  Projeção Igreja rodando:`);
       console.log(`  Painel do operador:  http://localhost:${port}`);
       console.log(`  Telão:               http://localhost:${port}/screen.html`);
       console.log(`  Retorno (palco):     http://localhost:${port}/stage.html`);
       console.log(`  Celular:             http://<ip-deste-computador>:${port}/remote.html\n`);
-      resolve({ server, port, io, db, handleCmd, live, publicState });
+      if (!port) port = front.address().port;
+      resolve({ server: front, port, io, db, handleCmd, live, publicState });
     });
   });
 }
