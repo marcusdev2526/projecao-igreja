@@ -26,6 +26,7 @@
   .mirror[hidden] { display: none !important; }
   body.bigpv .info { flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
   body.frz .top { grid-template-columns: 1fr 1fr; }
+  body.frz #mirrorPrep { order: 1; } body.frz #mirror { order: 2; } body.frz .info { order: 3; }
   body.frz .info { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; }
   body.frz .info .nextc { display: none; }
   .mirror { position: relative; display: block; width: 100%; height: auto; align-self: start; border-radius: 8px; overflow: hidden; background: #000; border: 1.5px solid #243045; touch-action: pan-y; }
@@ -50,6 +51,29 @@
   .flag { font-size: 8.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--red); color: #fff; letter-spacing: .04em; }
   .flag.b { background: var(--cyan); } .flag.g { background: #2d7a46; } .flag.o { background: #7a5a1d; }
   #prog { margin-top: 5px; }
+  .secbar { display: flex; align-items: center; gap: 10px; padding: 7px 0 7px; border-bottom: 1px solid var(--line); }
+  .secbar b { font-size: 15px; } .sec-sub { font-size: 11.5px; color: var(--mut); flex: 1; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu-btn { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid #ffffff22; background: radial-gradient(circle at 35% 30%, #3a4150, #1c212b 70%); box-shadow: 0 4px 14px #000a, inset 0 1px 0 #ffffff22; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 0; }
+  .menu-btn i { display: block; height: 2px; border-radius: 2px; background: #e8eaed; }
+  .menu-btn i:first-child { width: 16px; } .menu-btn i:last-child { width: 11px; }
+  .drawer-bg { position: fixed; inset: 0; background: #0009; z-index: 26; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .drawer-bg.on { opacity: 1; pointer-events: auto; }
+  .drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(82vw, 330px); z-index: 27; background: #0b111c; border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform .22s ease; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+  .drawer.on { transform: none; }
+  .dw-h { display: flex; align-items: center; gap: 10px; padding: 2px 4px 8px; }
+  .dw-h img { width: 34px; height: 34px; object-fit: contain; }
+  .dw-h b { display: block; font-size: 15px; } .dw-h small { font-size: 11px; color: var(--mut); }
+  .dw-nav { display: flex; flex-direction: column; gap: 2px; }
+  .dw-nav button { display: grid; grid-template-columns: 28px 1fr; align-items: center; text-align: left; border: 0; background: none; color: #d6dbe3; border-radius: 9px; padding: 9px 8px; font-size: 14.5px; font-weight: 600; }
+  .dw-nav button span { font-size: 15px; color: #8fa0b8; text-align: center; grid-row: span 2; }
+  .dw-nav button small { grid-column: 2; font-size: 11px; color: var(--mut); font-weight: 500; }
+  .dw-nav button.on { background: var(--card2); color: #fff; }
+  .dw-sec { border-top: 1px solid var(--line); padding: 10px 6px 2px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); }
+  .dw-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .dw-list button { text-align: left; border: 0; background: none; color: #cfd6df; border-radius: 8px; padding: 7px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dw-list button.on { background: #241a0c; color: #fff; box-shadow: inset 3px 0 0 var(--live); }
+  .dw-list .bk { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); padding: 8px 8px 2px; }
+  .tabs[hidden] { display: none !important; }
   .tabs { display: flex; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .tabs button { flex: 1; background: none; border: 0; border-radius: 8px; padding: 7px 0; font-weight: 600; font-size: 13px; color: #8f98a6; }
   .tabs button.on { background: var(--card2); color: #fff; }
@@ -199,7 +223,8 @@
     </div>
   </div>
   <div id="prog" hidden></div>
-  <nav class="tabs" id="tabs">
+  <div class="secbar"><button class="menu-btn" id="menuBtn" aria-label="Menu"><i></i><i></i></button><b id="secName">Agora</b><span class="sec-sub" id="secSub"></span></div>
+  <nav class="tabs" id="tabs" hidden>
     <button data-tab="agora" class="on">Agora</button><button data-tab="culto">Projeção</button><button data-tab="louvores">Louvores</button><button data-tab="biblia">Bíblia</button><button data-tab="midia">Mídia</button><button data-tab="mais">Mais</button>
   </nav>
 </header>
@@ -325,6 +350,21 @@
   <div class="sm-nav" style="grid-template-columns:1fr 70px 2fr"><button id="smPrev">◀</button><button id="smMic" style="background:#7a2bd1;font-size:26px;padding:0">🎤</button><button class="nx" id="smNextBtn">Próximo ▶</button></div>
 </div>
 <div class="toast" id="toast"></div>
+<!-- menu lateral (☰) -->
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer">
+  <div class="dw-h"><img src="/brand/adpc.png" alt=""><div><b>Projeção ADPC</b><small id="dwConn">conectado ao computador</small></div></div>
+  <nav class="dw-nav" id="dwNav">
+    <button data-tab="agora"><span>▤</span>Agora <small>trechos no telão</small></button>
+    <button data-tab="culto"><span>☰</span>Projeção <small>ordem do culto</small></button>
+    <button data-tab="louvores"><span>♪</span>Louvores <small>biblioteca e internet</small></button>
+    <button data-tab="biblia"><span>✝</span>Bíblia</button>
+    <button data-tab="midia"><span>▶</span>Mídia <small>vídeos e imagens</small></button>
+    <button data-tab="mais"><span>⚙</span>Mais <small>temas, idioma, palco</small></button>
+  </nav>
+  <div class="dw-sec"><b id="dwSvcName">Na projeção</b></div>
+  <div class="dw-list" id="dwList"></div>
+</aside>
 <div id="dropQ" data-drop="queue">Solte aqui: entra na projeção depois do atual</div>
 <div id="ghost"></div>
 
@@ -359,9 +399,12 @@
 
   // ---------------- abas
   let tab = 'agora';
+  const SEC = { agora: 'Agora', culto: 'Projeção', louvores: 'Louvores', biblia: 'Bíblia', midia: 'Mídia', mais: 'Mais' };
   function showTab(t) {
     tab = t;
-    document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t));
+    $('secName').textContent = SEC[t] || t;
+    closeDrawer();
+    document.querySelectorAll('#tabs button, #dwNav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === t));
     document.querySelectorAll('main .pane').forEach((p) => (p.hidden = p.id !== t));
     $('main').scrollTop = 0;
     if (t === 'culto') loadService();
@@ -371,6 +414,38 @@
     if (t === 'agora') scrollToOn();
   }
   $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+  // ☰ menu lateral: seções + o que está na projeção (toque para projetar)
+  async function openDrawer() {
+    $('drawer').classList.add('on'); $('drawerBg').classList.add('on'); buzz(8);
+    const sid = raw?.serviceId || svcId;
+    if (!sid) { $('dwList').innerHTML = '<div class="hint" style="padding:6px 8px">Nenhum culto no ar.</div>'; return; }
+    const s = svc?.id === sid ? svc : await api('/api/services/' + sid).catch(() => null);
+    if (!s) return;
+    $('dwSvcName').textContent = 'Na projeção · ' + s.title;
+    $('dwList').innerHTML = s.items.map((it) => it.kind === 'block' ? `<div class="bk">${esc(it.title || 'Bloco')}</div>` : `<button data-id="${it.id}" data-s="${s.id}" class="${raw?.itemId === it.id ? 'on' : ''}">${KIND_IC[it.kind] || '•'}&nbsp; ${esc(itemName(it))}</button>`).join('') || '<div class="hint" style="padding:6px 8px">Projeção vazia.</div>';
+  }
+  function closeDrawer() { $('drawer').classList.remove('on'); $('drawerBg').classList.remove('on'); }
+  $('menuBtn').onclick = openDrawer;
+  $('drawerBg').onclick = closeDrawer;
+  $('dwNav').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+  $('dwList').onclick = (e) => {
+    const b = e.target.closest('button[data-id]');
+    if (!b) return;
+    if (raw?.serviceId !== +b.dataset.s) cmd({ type: 'service', id: +b.dataset.s });
+    cmd({ type: 'item', id: +b.dataset.id });
+    closeDrawer();
+    setTimeout(() => showTab('agora'), 150);
+  };
+  // deslizar o dedo da borda esquerda abre; para a esquerda fecha
+  let dwX = null, dwY = 0;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; dwX = (t.clientX < 22 || $('drawer').classList.contains('on')) ? t.clientX : null; dwY = t.clientY; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (dwX == null) return;
+    const t = e.changedTouches[0], dx = t.clientX - dwX, dy = Math.abs(t.clientY - dwY);
+    if (dy < 60 && dx > 60 && !$('drawer').classList.contains('on')) openDrawer();
+    else if (dy < 60 && dx < -60 && $('drawer').classList.contains('on')) closeDrawer();
+    dwX = null;
+  }, { passive: true });
 
   // ---------------- espelho do telão
   const MIRROR = '/screen.html?embed';
@@ -1088,6 +1163,7 @@
     $('mWaiting').classList.toggle('p', !!s0.waiting);
     renderAgora();
     plSync();
+    $('secSub').textContent = s.total ? (s.title || '') + ' · ' + (s.index + 1) + '/' + s.total : '';
     if (tab === 'culto' && svc) { if (s0.serviceId && s0.serviceId !== svcId && !LS('svc', null)) loadService(); else renderService(); }
   });
   // depois de uma atualização do sistema, recarrega para pegar a versão nova
