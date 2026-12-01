@@ -13,137 +13,162 @@
 <title>Controle — Projeção ADPC</title>
 <style>
   @import url('/fonts/inter/400.css'); @import url('/fonts/inter/600.css'); @import url('/fonts/inter/700.css');
-  :root { --bg: #070b12; --card: #0f1826; --card2: #132033; --line: #1f2a3a; --tx: #e8eaed; --mut: #8a919a; --acc: #1f78d1; --live: #f2921e; --red: #e5484d; --cyan: #2b9fd8; }
+  :root { --bg: #06090f; --card: #0e1522; --card2: #151f2f; --line: #1b2535; --tx: #e8eaed; --mut: #8a919a; --acc: #2f80ed; --live: #f2921e; --red: #e5484d; --cyan: #2b9fd8; --vio: #7a3fe0; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font-family: Inter, system-ui, sans-serif; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font-family: Inter, system-ui, sans-serif; overscroll-behavior: none; font-size: 14px; }
   body { display: flex; flex-direction: column; height: 100dvh; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  /* topo: espelho do telão + próximo */
-  header { flex: none; padding: calc(8px + env(safe-area-inset-top)) 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
-  .top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
-  .mirror { position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden; background: #000; border: 2px solid #253247; touch-action: pan-y; }
+  /* topo: telão (e preparado, quando congelado) */
+  header { flex: none; padding: calc(6px + env(safe-area-inset-top)) 10px 0; background: var(--bg); }
+  .top { display: grid; grid-template-columns: 44% 1fr; gap: 8px; align-items: stretch; }
+  body.frz .top { grid-template-columns: 1fr 1fr; }
+  body.frz .info { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 8px; }
+  body.frz .info .nextc { display: none; }
+  .mirror { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; border: 1.5px solid #243045; touch-action: pan-y; }
   .mirror.live { border-color: var(--live); }
+  .mirror.prep { border-color: #2f80ed88; }
   .mirror iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-  .mirror .tag { position: absolute; left: 5px; top: 5px; background: #000a; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 6px; border-radius: 5px; }
-  .mirror .tag i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #3ddc84; margin-right: 4px; vertical-align: 1px; }
+  .mirror .tag { position: absolute; left: 4px; top: 4px; background: #000b; color: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: .06em; padding: 2px 5px; border-radius: 4px; }
+  .mirror .tag i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #3ddc84; margin-right: 3px; vertical-align: 1px; }
   .mirror .tag.off i { background: var(--red); }
-  .mirror .exp { position: absolute; right: 4px; bottom: 4px; background: #000a; border: 0; color: #fff; border-radius: 6px; width: 26px; height: 22px; font-size: 13px; }
-  .info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .info h1 { font-size: 14.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .info .sub { font-size: 11.5px; color: var(--mut); }
-  .nextc { flex: 1; min-height: 0; background: var(--card); border-radius: 8px; padding: 6px 8px; overflow: hidden; }
-  .nextc b { display: block; font-size: 9.5px; letter-spacing: .07em; color: #fcc12d; text-transform: uppercase; }
-  .nextc span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.3; color: #cfd6df; }
-  .flags { display: flex; gap: 5px; flex-wrap: wrap; }
-  .flag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; background: var(--red); color: #fff; }
+  .mirror .tag.ice { background: var(--cyan); }
+  .mirror .exp { position: absolute; right: 3px; bottom: 3px; background: #000a; border: 0; color: #fff; border-radius: 5px; width: 22px; height: 18px; font-size: 11px; padding: 0; }
+  .mirror.drop-on { outline: 3px solid #3ddc84; outline-offset: -3px; }
+  .mirror .dropmsg { position: absolute; inset: 0; display: none; place-items: center; background: #3ddc8433; color: #fff; font-weight: 700; font-size: 12px; text-shadow: 0 1px 3px #000; }
+  body.dragging .mirror .dropmsg { display: grid; }
+  .info { min-width: 0; display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+  .info h1 { font-size: 13.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .info .sub { font-size: 11px; color: var(--mut); white-space: nowrap; }
+  .nextc { margin-top: 3px; font-size: 11px; color: #aeb6c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nextc b { color: #fcc12d; font-size: 9px; letter-spacing: .07em; text-transform: uppercase; margin-right: 4px; }
+  .flags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .flag { font-size: 8.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--red); color: #fff; letter-spacing: .04em; }
   .flag.b { background: var(--cyan); } .flag.g { background: #2d7a46; } .flag.o { background: #7a5a1d; }
-  #prog { margin-top: 6px; }
-  .tabs { display: flex; gap: 4px; overflow-x: auto; padding: 8px 0 8px; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { flex: 1 0 auto; background: var(--card2); border: 0; border-radius: 999px; padding: 8px 10px; font-weight: 600; font-size: 13px; color: #cfd3d8; }
-  .tabs button.on { background: var(--acc); color: #fff; }
+  #prog { margin-top: 5px; }
+  .tabs { display: flex; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: none; border: 0; border-radius: 7px; padding: 6px 0; font-weight: 600; font-size: 12px; color: #8f98a6; }
+  .tabs button.on { background: var(--card2); color: #fff; }
   /* conteúdo */
   main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  .pane { padding: 10px 10px 20px; display: flex; flex-direction: column; gap: 7px; }
+  .pane { padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 5px; }
   .pane[hidden] { display: none; }
-  .row { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 11px 12px; text-align: left; width: 100%; display: flex; align-items: center; gap: 10px; }
-  .row.on { border-color: var(--live); background: #2a1d0c; }
+  .row { background: var(--card); border: 1.5px solid transparent; border-radius: 9px; padding: 7px 10px; text-align: left; width: 100%; display: flex; align-items: center; gap: 9px; min-height: 40px; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .row.on { border-color: var(--live); background: #241a0c; }
   .row .tx { flex: 1; min-width: 0; }
-  .row .n { font-size: 10.5px; font-weight: 700; color: #fcc12d; letter-spacing: .06em; text-transform: uppercase; }
-  .row .t { font-size: 15px; line-height: 1.35; margin-top: 2px; }
-  .row .tt { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .a { font-size: 12px; color: var(--mut); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .ic { width: 34px; height: 34px; flex: none; border-radius: 9px; background: var(--card2); display: grid; place-items: center; font-size: 15px; }
-  .row .more { flex: none; background: none; border: 0; color: var(--mut); font-size: 20px; padding: 4px 6px; }
-  .row.blk { background: transparent; padding: 8px 4px 2px; border: 0; }
-  .row.blk .tt { color: var(--mut); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; }
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .row .n { font-size: 9px; font-weight: 700; color: #fcc12d; letter-spacing: .06em; text-transform: uppercase; }
+  .row .t { display: block; font-size: 13px; line-height: 1.3; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #d7dce3; }
+  .row.on .t { color: #fff; }
+  .row .tt { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .a { font-size: 11px; color: var(--mut); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ic { width: 26px; height: 26px; flex: none; border-radius: 7px; background: var(--card2); display: grid; place-items: center; font-size: 12px; color: #aab; }
+  .row .more { flex: none; background: none; border: 0; color: var(--mut); font-size: 17px; padding: 2px 4px; }
+  .row .grip { flex: none; color: #4a5568; font-size: 13px; letter-spacing: -2px; }
+  .row.blk { background: transparent; padding: 6px 2px 0; border: 0; min-height: 0; }
+  .row.blk .tt { color: var(--mut); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+  .row.drop-before { box-shadow: 0 -3px 0 #3ddc84; } .row.drop-after { box-shadow: 0 3px 0 #3ddc84; }
+  .row.lifted, .tile.lifted { opacity: .35; }
+  #slides .row { min-height: 0; padding: 6px 10px; }
+  .chips { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
-  .chips button { flex: none; border: 1px solid var(--line); background: var(--card); color: #cfd3d8; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; }
+  .chips button { flex: none; border: 1px solid var(--line); background: var(--card); color: #cfd3d8; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600; }
   .chips button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
   .search { display: flex; gap: 6px; }
-  .search input, .field input, .field textarea, .field select, .search select { width: 100%; background: var(--card); border: 1px solid #2a2f37; border-radius: 10px; color: #fff; padding: 12px; font: 15px Inter, sans-serif; }
+  .search input, .field input, .field textarea, .field select, .search select { width: 100%; background: var(--card); border: 1px solid #222c3c; border-radius: 9px; color: #fff; padding: 9px 11px; font: 14px Inter, sans-serif; }
   .bar { display: flex; gap: 6px; flex-wrap: wrap; }
-  .btn { border: 0; border-radius: 10px; background: var(--card2); color: #fff; font-weight: 600; font-size: 14px; padding: 11px 13px; }
+  .btn { border: 0; border-radius: 9px; background: var(--card2); color: #fff; font-weight: 600; font-size: 13px; padding: 9px 11px; }
   .btn.p { background: var(--acc); } .btn.r { background: var(--red); } .btn.w { flex: 1; }
-  .hint { font-size: 12.5px; color: var(--mut); line-height: 1.45; padding: 2px 2px; }
-  .h2 { font-size: 11.5px; font-weight: 700; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; margin: 10px 2px 2px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .tile { background: var(--card); border: 2px solid transparent; border-radius: 12px; padding: 0; overflow: hidden; text-align: left; }
+  .hint { font-size: 11.5px; color: var(--mut); line-height: 1.45; padding: 2px; }
+  .h2 { font-size: 10px; font-weight: 700; color: var(--mut); letter-spacing: .08em; text-transform: uppercase; margin: 8px 2px 1px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .tile { background: var(--card); border: 1.5px solid transparent; border-radius: 9px; padding: 0; overflow: hidden; text-align: left; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .tile.on { border-color: var(--live); }
-  .tile .th { aspect-ratio: 16 / 9; background: #000 center / cover no-repeat; display: grid; place-items: center; font-size: 26px; color: #fff8; }
-  .tile .th video { width: 100%; height: 100%; object-fit: cover; }
-  .tile .nm { font-size: 12px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player { display: none; background: var(--card); border-radius: 12px; padding: 9px; gap: 7px; align-items: center; }
+  .tile .th { aspect-ratio: 16 / 9; background: #000 center / cover no-repeat; display: grid; place-items: center; font-size: 18px; color: #fff8; position: relative; }
+  .tile .th video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .tile .th .ty { position: absolute; right: 3px; bottom: 3px; font-size: 9px; background: #000a; border-radius: 3px; padding: 0 4px; color: #fff; }
+  .tile .nm { font-size: 10.5px; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfd6df; }
+  .player { display: none; background: var(--card); border-radius: 9px; padding: 6px; gap: 5px; align-items: center; }
   .player.on { display: flex; }
-  .player .nm { flex: 1; min-width: 0; font-size: 12.5px; color: #cdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player button { border: 0; border-radius: 9px; background: var(--card2); color: #fff; font-weight: 700; padding: 10px 11px; font-size: 14px; }
-  .player .pp { background: var(--acc); min-width: 52px; }
-  .field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--mut); }
-  .field textarea { min-height: 110px; resize: vertical; }
-  .seg { display: flex; gap: 5px; } .seg button { flex: 1; border: 0; border-radius: 9px; background: var(--card2); color: #cfd3d8; font-weight: 600; padding: 10px 4px; font-size: 13px; }
+  .player .nm { flex: 1; min-width: 0; font-size: 11.5px; color: #cdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+  .player button { border: 0; border-radius: 7px; background: var(--card2); color: #fff; font-weight: 700; padding: 7px 9px; font-size: 12px; }
+  .player .pp { background: var(--acc); min-width: 42px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mut); }
+  .field textarea { min-height: 100px; resize: vertical; }
+  .seg { display: flex; gap: 4px; } .seg button { flex: 1; border: 0; border-radius: 8px; background: var(--card2); color: #cfd3d8; font-weight: 600; padding: 8px 4px; font-size: 12px; }
   .seg button.on { background: var(--acc); color: #fff; }
-  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border-radius: 11px; padding: 11px 12px; font-size: 14px; }
-  .switch small { display: block; font-size: 11.5px; color: var(--mut); margin-top: 2px; }
-  .switch input { width: 22px; height: 22px; accent-color: var(--acc); flex: none; }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border-radius: 9px; padding: 9px 11px; font-size: 13px; }
+  .switch small { display: block; font-size: 11px; color: var(--mut); margin-top: 1px; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--acc); flex: none; }
   /* rodapé: atalhos + voltar/próximo */
-  footer { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 7px; }
-  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-  .quick button { border: 0; border-radius: 10px; background: var(--card2); color: #e8eaed; font-weight: 700; font-size: 11.5px; padding: 9px 2px; line-height: 1.15; }
-  .quick button span { display: block; font-size: 16px; margin-bottom: 2px; }
-  .quick button.on { background: var(--red); color: #fff; }
+  footer { flex: none; background: var(--bg); border-top: 1px solid var(--line); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+  .quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .quick button { border: 0; border-radius: 8px; background: none; color: #9aa3b0; font-weight: 600; font-size: 9.5px; padding: 4px 0 3px; line-height: 1.1; }
+  .quick button span { display: block; font-size: 15px; margin-bottom: 1px; color: #cfd6df; }
+  .quick button.on { background: var(--red); color: #fff; } .quick button.on span { color: #fff; }
   .quick #qFreeze.on { background: var(--cyan); } .quick #qLogo.on { background: #2d7a46; } .quick #qBase.on { background: var(--acc); }
-  .nav { display: grid; grid-template-columns: 1fr 64px 1.6fr; gap: 7px; }
-  .nav .mic { background: #7a2bd1; color: #fff; font-size: 24px; padding: 0; border-radius: 50%; width: 64px; height: 64px; align-self: center; box-shadow: 0 4px 16px #7a2bd166; }
-  #voiceSheet .vstat { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mut); min-height: 20px; }
-  #voiceSheet .vstat i { width: 10px; height: 10px; border-radius: 50%; background: #7a2bd1; flex: none; }
-  #voiceSheet .vstat.on i { background: var(--red); animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: .3; transform: scale(1.4); } }
-  #vIn { font-size: 17px !important; padding: 14px !important; }
-  .vres { background: var(--card); border-radius: 11px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
-  .vres b { color: #fff; } .vres.err { color: #ffb3b5; }
-  .vres .alts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .vres .alts button { border: 1px solid var(--line); background: var(--card2); color: #dde; border-radius: 999px; padding: 6px 10px; font-size: 12.5px; }
-  .vlog { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mut); }
-  .vtip { font-size: 12.5px; color: var(--mut); line-height: 1.45; background: #151f30; border-radius: 10px; padding: 9px 11px; }
-  .nav button { border: 0; border-radius: 13px; font-weight: 700; font-size: 18px; padding: 17px 4px; background: var(--card2); }
-  .nav .nx { background: var(--acc); color: #fff; font-size: 21px; }
+  .nav { display: grid; grid-template-columns: 1fr 46px 1.7fr; gap: 6px; align-items: center; }
+  .nav button { border: 0; border-radius: 11px; font-weight: 700; font-size: 15px; height: 46px; background: var(--card2); }
+  .nav .nx { background: var(--acc); color: #fff; }
+  .nav .mic { background: var(--vio); color: #fff; font-size: 18px; padding: 0; border-radius: 50%; width: 46px; }
+  /* zona para soltar ao arrastar */
+  #dropQ { position: fixed; left: 10px; right: 10px; bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 25; display: none; background: #0e2a1a; border: 2px dashed #3ddc84; color: #bff5d3; border-radius: 12px; padding: 14px; text-align: center; font-weight: 700; font-size: 13px; }
+  body.dragging #dropQ.can { display: block; }
+  #dropQ.drop-on { background: #1d5a36; color: #fff; }
+  #ghost { position: fixed; z-index: 50; pointer-events: none; display: none; max-width: 70vw; background: #1d2a3d; border: 1.5px solid var(--acc); color: #fff; border-radius: 9px; padding: 7px 11px; font-size: 12.5px; font-weight: 600; box-shadow: 0 10px 30px #000a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: translate(-50%, -130%); }
+  body.dragging { user-select: none; -webkit-user-select: none; }
   /* folha (menu de baixo) */
   .sheet-bg { position: fixed; inset: 0; background: #000a; z-index: 20; display: none; }
   .sheet-bg.on { display: block; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #0d1522; border-radius: 16px 16px 0 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .22s ease; max-height: 88dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #0c1320; border-radius: 14px 14px 0 0; padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .2s ease; max-height: 88dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .sheet.on { transform: none; }
-  .sheet h3 { margin: 0 2px 2px; font-size: 16px; }
-  .sheet .sub { font-size: 12.5px; color: var(--mut); margin: -2px 2px 4px; }
-  .sheet .act { width: 100%; text-align: left; border: 0; border-radius: 11px; background: var(--card); color: #fff; font-size: 15px; font-weight: 600; padding: 14px; display: flex; gap: 10px; align-items: center; }
+  .sheet h3 { margin: 0 2px 1px; font-size: 14.5px; }
+  .sheet .sub { font-size: 11.5px; color: var(--mut); margin: -1px 2px 3px; }
+  .sheet .act { width: 100%; text-align: left; border: 0; border-radius: 9px; background: var(--card); color: #fff; font-size: 13.5px; font-weight: 600; padding: 11px 12px; display: flex; gap: 9px; align-items: center; }
   .sheet .act.p { background: var(--acc); }
   .sheet .act.r { color: #ff8b8e; }
-  /* modo palco: espelho grande, botões enormes */
+  /* modo palco */
   #stageMode { position: fixed; inset: 0; z-index: 30; background: #000; display: none; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   #stageMode.on { display: flex; }
-  #stageMode .sm-top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: #fff; }
-  #stageMode .sm-top b { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #stageMode .sm-top button { background: #222; border: 0; color: #fff; border-radius: 9px; padding: 8px 12px; font-weight: 600; }
+  #stageMode .sm-top { display: flex; align-items: center; gap: 6px; padding: 6px 10px; color: #fff; }
+  #stageMode .sm-top b { flex: 1; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stageMode .sm-top button { background: #1c2330; border: 0; color: #fff; border-radius: 8px; padding: 7px 10px; font-weight: 600; font-size: 12.5px; }
   #stageMode .sm-pv { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 45dvh; margin: 0 auto; }
   #stageMode .sm-pv iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
-  #stageMode .sm-next { padding: 10px 14px; color: #cfd6df; font-size: 17px; line-height: 1.35; flex: 1; min-height: 0; overflow: hidden; }
-  #stageMode .sm-next b { display: block; color: #fcc12d; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
-  #stageMode .sm-nav { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; padding: 8px 10px 10px; }
-  #stageMode .sm-nav button { border: 0; border-radius: 16px; font-size: 22px; font-weight: 800; padding: 34px 4px; background: #1b2433; color: #fff; }
+  #stageMode .sm-next { padding: 10px 14px; color: #cfd6df; font-size: 15px; line-height: 1.35; flex: 1; min-height: 0; overflow: hidden; }
+  #stageMode .sm-next b { display: block; color: #fcc12d; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+  #stageMode .sm-nav { display: grid; grid-template-columns: 1fr 56px 2fr; gap: 8px; padding: 8px 10px 10px; align-items: center; }
+  #stageMode .sm-nav button { border: 0; border-radius: 14px; font-size: 19px; font-weight: 800; height: 84px; background: #1b2433; color: #fff; }
   #stageMode .sm-nav .nx { background: var(--acc); }
-  .toast { position: fixed; left: 50%; bottom: 170px; transform: translateX(-50%); background: #1d2a3d; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; z-index: 40; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+  #stageMode .sm-nav #smMic { background: var(--vio); height: 56px; border-radius: 50%; font-size: 20px; padding: 0; }
+  .toast { position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%); background: #1d2a3d; color: #fff; padding: 8px 12px; border-radius: 9px; font-size: 12.5px; z-index: 40; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
   .toast.on { opacity: 1; }
-  .empty { text-align: center; color: var(--mut); padding: 26px 10px; font-size: 14px; }
-  #editSheet textarea { min-height: 50dvh; font-size: 14px; line-height: 1.45; font-family: ui-monospace, Menlo, monospace; }
+  .empty { text-align: center; color: var(--mut); padding: 20px 10px; font-size: 13px; }
+  #editSheet textarea { min-height: 50dvh; font-size: 13.5px; line-height: 1.45; font-family: ui-monospace, Menlo, monospace; }
+  #voiceSheet .vstat { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--mut); min-height: 18px; }
+  #voiceSheet .vstat i { width: 9px; height: 9px; border-radius: 50%; background: var(--vio); flex: none; }
+  #voiceSheet .vstat.on i { background: var(--red); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; transform: scale(1.4); } }
+  #vIn { font-size: 16px !important; }
+  .vres { background: var(--card); border-radius: 9px; padding: 9px 11px; font-size: 13px; line-height: 1.4; }
+  .vres b { color: #fff; } .vres.err { color: #ffb3b5; }
+  .vres .alts { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .vres .alts button { border: 1px solid var(--line); background: var(--card2); color: #dde; border-radius: 999px; padding: 5px 9px; font-size: 12px; }
+  .vtip { font-size: 11.5px; color: var(--mut); line-height: 1.45; background: #121b2a; border-radius: 9px; padding: 8px 10px; }
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <div class="mirror" id="mirror" title="Toque para o modo palco · deslize para passar">
+    <div class="mirror" id="mirror" data-drop="project" title="Toque para o modo palco · deslize para passar">
       <iframe id="mirrorFrame" title="Telão" src="about:blank"></iframe>
-      <span class="tag" id="conn"><i></i>TELÃO</span>
+      <span class="tag" id="conn"><i></i><span id="connTx">TELÃO</span></span>
       <button class="exp" id="expand" aria-label="Modo palco">⤢</button>
+      <div class="dropmsg">Solte para projetar</div>
+    </div>
+    <div class="mirror prep" id="mirrorPrep" data-drop="project" hidden>
+      <iframe id="prepFrame" title="Preparado" src="about:blank"></iframe>
+      <span class="tag">PREPARADO</span>
+      <div class="dropmsg">Solte para preparar</div>
     </div>
     <div class="info">
       <h1 id="title">Conectando…</h1>
@@ -154,7 +179,7 @@
   </div>
   <div id="prog" hidden></div>
   <nav class="tabs" id="tabs">
-    <button data-tab="agora" class="on">Agora</button><button data-tab="culto">Culto</button><button data-tab="louvores">Louvores</button><button data-tab="biblia">Bíblia</button><button data-tab="midia">Mídia</button><button data-tab="mais">Mais</button>
+    <button data-tab="agora" class="on">Agora</button><button data-tab="culto">Projeção</button><button data-tab="louvores">Louvores</button><button data-tab="biblia">Bíblia</button><button data-tab="midia">Mídia</button><button data-tab="mais">Mais</button>
   </nav>
 </header>
 
@@ -176,7 +201,7 @@
   <!-- LOUVORES: toda a biblioteca -->
   <section class="pane" id="louvores" hidden>
     <div class="search"><input id="sq" placeholder="Buscar louvor: nome, artista ou trecho" autocomplete="off" enterkeyhint="search"></div>
-    <div class="hint" id="sqHint">Toque num louvor para projetar agora, pôr no culto ou corrigir a letra.</div>
+    <div class="hint" id="sqHint">Toque num louvor para ver as opções, ou <b>segure e arraste</b> até o telão lá em cima para projetar.</div>
     <div id="songList" style="display:flex;flex-direction:column;gap:7px"></div>
     <div id="webBox" style="display:flex;flex-direction:column;gap:7px"></div>
     <div class="bar"><button class="btn w" id="webBtn">🌐 Buscar na internet</button><button class="btn w" id="pasteBtn">✎ Colar letra nova</button></div>
@@ -193,7 +218,7 @@
   <section class="pane" id="midia" hidden>
     <div class="chips" id="mFilter"><button data-f="" class="on">Tudo</button><button data-f="video">Vídeos</button><button data-f="image">Imagens</button><button data-f="audio">Áudios</button></div>
     <div class="search"><input id="mq" placeholder="Buscar mídia" autocomplete="off"></div>
-    <div class="grid2" id="mGrid"></div>
+    <div class="grid3" id="mGrid"></div>
   </section>
 
   <!-- MAIS -->
@@ -271,6 +296,8 @@
   <div class="sm-nav" style="grid-template-columns:1fr 70px 2fr"><button id="smPrev">◀</button><button id="smMic" style="background:#7a2bd1;font-size:26px;padding:0">🎤</button><button class="nx" id="smNextBtn">Próximo ▶</button></div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="dropQ" data-drop="queue">Solte aqui: entra na projeção depois do atual</div>
+<div id="ghost"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
@@ -371,7 +398,7 @@
     const key = JSON.stringify([s.itemId, s.songId, s.total, s.title, s.slides.map((x) => x.preview || x.name)]);
     if (key !== slidesKey) {
       slidesKey = key;
-      $('slides').innerHTML = s.slides.length ? s.slides.map((sl) => `<button class="row" data-i="${sl.index}"><span class="tx"><span class="n">${esc(sl.name || '')}${sl.parts > 1 ? ` · ${sl.part}/${sl.parts}` : ''}</span><span class="t" style="display:block">${esc(stripMarkup(sl.preview || sl.text || sl.name || ''))}</span></span></button>`).join('') : '<div class="empty">Nada no telão agora.<br>Escolha um louvor em <b>Culto</b> ou <b>Louvores</b>.</div>';
+      $('slides').innerHTML = s.slides.length ? s.slides.map((sl) => `<button class="row" data-i="${sl.index}"><span class="tx"><span class="n">${esc(sl.name || '')}${sl.parts > 1 ? ` · ${sl.part}/${sl.parts}` : ''}</span><span class="t">${esc(stripMarkup(sl.preview || sl.text || sl.name || ''))}</span></span></button>`).join('') : '<div class="empty">Nada no telão agora.<br>Escolha em <b>Projeção</b> ou <b>Louvores</b>,<br>ou segure e arraste algo até o telão lá em cima.</div>';
       // pular para a parte (Refrão, Verso 2…)
       const seen = new Set(), chips = [];
       s.slides.forEach((sl) => { const n = (sl.name || '').trim(); if (n && !seen.has(n) && (sl.part || 1) === 1) { seen.add(n); chips.push(`<button data-i="${sl.index}">${esc(n)}</button>`); } });
@@ -400,7 +427,7 @@
     if (!keep || !svcId) svcId = raw?.serviceId || LS('svc', null) || list[0]?.id || null;
     if (svcId && !list.some((s) => s.id === svcId)) svcId = list[0]?.id || null;
     $('svcSel').innerHTML = list.map((s) => `<option value="${s.id}" ${s.id === svcId ? 'selected' : ''}>${esc(s.title)}${s.id === raw?.serviceId ? ' · no ar' : ''}</option>`).join('') || '<option>Nenhum culto montado</option>';
-    if (!svcId) { $('svcList').innerHTML = '<div class="empty">Nenhum culto montado.<br>Monte o culto no computador ou adicione louvores aqui.</div>'; return; }
+    if (!svcId) { $('svcList').innerHTML = '<div class="empty">Nenhum culto montado.<br>Monte no computador e ele aparece aqui.</div>'; return; }
     svc = await api('/api/services/' + svcId).catch(() => null);
     renderService();
   }
@@ -408,7 +435,7 @@
     if (!svc) return;
     $('svcList').innerHTML = svc.items.length ? svc.items.map((it) => it.kind === 'block'
       ? `<div class="row blk"><span class="tt">${esc(it.title || 'Bloco')}</span></div>`
-      : `<div class="row ${raw?.itemId === it.id ? 'on' : ''}" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><span class="tx"><div class="tt">${esc(itemName(it))}</div><div class="a">${esc(itemSub(it))}</div></span><button class="more" data-more="${it.id}" aria-label="Opções">⋯</button></div>`).join('') : '<div class="empty">Culto vazio. Toque em <b>+ Louvor</b>.</div>';
+      : `<div class="row ${raw?.itemId === it.id ? 'on' : ''}" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><span class="tx"><div class="tt">${esc(itemName(it))}</div><div class="a">${esc(itemSub(it))}</div></span><button class="more" data-more="${it.id}" aria-label="Opções">⋯</button><span class="grip">⋮⋮</span></div>`).join('') : '<div class="empty">Projeção vazia. Toque em <b>+ Louvor</b>.</div>';
   }
   $('svcSel').onchange = () => { svcId = +$('svcSel').value; SS('svc', svcId); loadService(true); };
   function playItem(id) {
@@ -553,7 +580,7 @@
     const q = $('bq').value.trim();
     if (!q) return ($('bres').innerHTML = '');
     const r = await api('/api/bible/search?q=' + encodeURIComponent(q)).catch(() => ({}));
-    const row = (b, c, v, t, on) => `<button class="row hit ${on ? 'on' : ''}" data-b="${b}" data-c="${c}" data-v="${v}"><span class="tx"><span class="n">${refText(b, c, v)}</span><span class="t" style="display:block">${esc(t)}</span></span></button>`;
+    const row = (b, c, v, t, on) => `<button class="row hit ${on ? 'on' : ''}" data-b="${b}" data-c="${c}" data-v="${v}"><span class="tx"><span class="n">${refText(b, c, v)}</span><span class="t">${esc(t)}</span></span></button>`;
     if (r.ref) {
       const ch = await api(`/api/bible/chapter?book=${r.ref.book}&chapter=${r.ref.chapter}`);
       $('bres').innerHTML = ch.verses.map((v) => row(r.ref.book, r.ref.chapter, v.verse, v.text, v.verse === r.ref.verse)).join('');
@@ -575,7 +602,7 @@
     const q = $('mq').value.trim().toLowerCase();
     const list = media.filter((m) => (!mf || m.type === mf) && (!q || mName(m).toLowerCase().includes(q))).slice(0, 80);
     $('mGrid').innerHTML = list.map((m) => `<button class="tile ${raw?.player?.url === m.url || raw?.slide?.url === m.url ? 'on' : ''}" data-u="${esc(m.url)}">
-      <div class="th" ${m.type === 'image' ? `style="background-image:url('${esc(m.url)}')"` : ''}>${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted playsinline preload="metadata"></video>` : m.type === 'audio' ? '♫' : ''}</div>
+      <div class="th" ${m.type === 'image' ? `style="background-image:url('${esc(m.url)}')"` : ''}>${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted playsinline preload="metadata"></video><span class="ty">▶</span>` : m.type === 'audio' ? '♫' : ''}</div>
       <div class="nm">${esc(mName(m))}</div></button>`).join('') || '<div class="empty" style="grid-column:1/-1">Nenhuma mídia.</div>';
   }
   $('mq').oninput = renderMedia;
@@ -633,6 +660,108 @@
   document.addEventListener('click', function once() { if (opt.wake && !lock && keepVid?.paused !== false) wake(true); document.removeEventListener('click', once); });
   if (opt.wake) wake(true);
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('installHint').hidden = true;
+
+  // ---------------- ARRASTAR (segure o dedo e arraste até o telão, ou para reordenar a projeção)
+  const DRAGGABLE = '#songList .row[data-id], #mGrid .tile, #bres .hit, #svcList .row[data-id], #slides .row';
+  const DR = { t: 0, on: false, el: null, data: null, x0: 0, y0: 0, over: null, scroll: 0 };
+  function dragData(el) {
+    if (el.matches('#songList .row')) { const x = songs.find((q) => q.id === +el.dataset.id); return x && { kind: 'song', id: x.id, label: '♪ ' + x.title }; }
+    if (el.matches('#mGrid .tile')) { const m = media.find((q) => q.url === el.dataset.u); return m && { kind: 'media', m, label: '▶ ' + mName(m) }; }
+    if (el.matches('#bres .hit')) return { kind: 'bible', book: +el.dataset.b, chapter: +el.dataset.c, verse: +el.dataset.v, label: '✝ ' + el.querySelector('.n').textContent };
+    if (el.matches('#svcList .row')) { const it = svc?.items.find((q) => q.id === +el.dataset.id); return it && { kind: 'item', id: it.id, label: itemName(it) }; }
+    if (el.matches('#slides .row')) return { kind: 'slide', index: +el.dataset.i, label: el.querySelector('.n').textContent || 'Trecho' };
+    return null;
+  }
+  const clearOver = () => document.querySelectorAll('.drop-on,.drop-before,.drop-after').forEach((x) => x.classList.remove('drop-on', 'drop-before', 'drop-after'));
+  function startDrag(x, y) {
+    const data = DR.el && dragData(DR.el);
+    if (!data) return;
+    DR.on = true; DR.data = data;
+    buzz(25);
+    document.body.classList.add('dragging');
+    DR.el.classList.add('lifted');
+    $('ghost').textContent = data.label;
+    $('ghost').style.display = 'block';
+    $('dropQ').classList.toggle('can', ['song', 'media'].includes(data.kind) || (data.kind === 'item' && raw?.itemId));
+    moveDrag(x, y);
+  }
+  function moveDrag(x, y) {
+    $('ghost').style.left = x + 'px'; $('ghost').style.top = y + 'px';
+    clearOver();
+    DR.over = null;
+    const el = document.elementFromPoint(x, y);
+    const zone = el?.closest('[data-drop]');
+    if (zone && (zone.id !== 'dropQ' || zone.classList.contains('can'))) { zone.classList.add('drop-on'); DR.over = { zone: zone.dataset.drop }; }
+    else if (DR.data.kind === 'item') {
+      const row = el?.closest('#svcList .row[data-id]');
+      if (row && row !== DR.el) { const r = row.getBoundingClientRect(); const after = y > r.top + r.height / 2; row.classList.add(after ? 'drop-after' : 'drop-before'); DR.over = { row: +row.dataset.id, after }; }
+    }
+    // perto da borda da lista: rola sozinho
+    const m = $('main').getBoundingClientRect();
+    DR.scroll = y < m.top + 36 ? -10 : y > m.bottom - 36 && y < m.bottom + 4 ? 10 : 0;
+  }
+  setInterval(() => { if (DR.on && DR.scroll) $('main').scrollTop += DR.scroll; }, 30);
+  function endDrag(cancel) {
+    const { data, over } = DR;
+    DR.on = false; DR.el?.classList.remove('lifted'); DR.el = null;
+    document.body.classList.remove('dragging');
+    $('ghost').style.display = 'none';
+    clearOver();
+    if (cancel || !over || !data) return;
+    if (over.zone === 'project') projectData(data);
+    else if (over.zone === 'queue') queueData(data);
+    else if (over.row && data.kind === 'item') {
+      const ids = svc.items.map((x) => x.id).filter((x) => x !== data.id);
+      let i = ids.indexOf(over.row) + (over.after ? 1 : 0);
+      ids.splice(i, 0, data.id);
+      svc.items.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      renderService();
+      reorder(ids).catch((e) => toast(e.message));
+      buzz(15);
+    }
+  }
+  async function projectSong(id) {
+    const liveSvc = raw?.serviceId ? (svc?.id === raw.serviceId ? svc : await api('/api/services/' + raw.serviceId).catch(() => null)) : null;
+    const inSvc = liveSvc?.items.find((x) => x.song_id === id);
+    cmd(inSvc ? { type: 'item', id: inSvc.id } : { type: 'song', id });
+  }
+  function projectData(d) {
+    const where = raw?.frozen ? 'Preparado' : 'No telão';
+    if (d.kind === 'song') projectSong(d.id);
+    else if (d.kind === 'media') cmd({ type: 'media', url: d.m.url, mtype: d.m.type, name: mName(d.m) });
+    else if (d.kind === 'bible') cmd({ type: 'bible', book: d.book, chapter: d.chapter, verse: d.verse });
+    else if (d.kind === 'item') return playItem(d.id);
+    else if (d.kind === 'slide') return goto(d.index);
+    toast(where + ': ' + d.label.replace(/^\S+ /, ''));
+  }
+  async function queueData(d) {
+    try {
+      if (d.kind === 'song') await addToService({ kind: 'song', song_id: d.id }, true);
+      else if (d.kind === 'media') await addToService({ kind: 'media', title: mName(d.m), text: JSON.stringify({ type: d.m.type, url: d.m.url, name: mName(d.m), after: d.m.type === 'video' ? 'tema' : 'stop' }) }, true);
+      else if (d.kind === 'item') {
+        const ids = svc.items.map((x) => x.id).filter((x) => x !== d.id);
+        ids.splice(ids.indexOf(raw.itemId) + 1, 0, d.id);
+        await reorder(ids); loadService(true); toast('Toca em seguida');
+      }
+    } catch (e) { toast(e.message); }
+  }
+  document.addEventListener('touchstart', (e) => {
+    const el = e.target.closest(DRAGGABLE);
+    if (!el || e.touches.length > 1 || e.target.closest('.more')) return;
+    const t = e.touches[0];
+    DR.x0 = t.clientX; DR.y0 = t.clientY; DR.el = el;
+    clearTimeout(DR.t);
+    DR.t = setTimeout(() => startDrag(DR.x0, DR.y0), 380);
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!DR.on) { if (DR.el && Math.hypot(t.clientX - DR.x0, t.clientY - DR.y0) > 10) { clearTimeout(DR.t); DR.el = null; } return; }
+    e.preventDefault();
+    moveDrag(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', (e) => { clearTimeout(DR.t); if (DR.on) { e.preventDefault(); endDrag(); } else DR.el = null; }, { passive: false });
+  document.addEventListener('touchcancel', () => { clearTimeout(DR.t); if (DR.on) endDrag(true); DR.el = null; });
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest(DRAGGABLE)) e.preventDefault(); });
 
   // ---------------- COMANDO DE VOZ
   // Dois jeitos: (1) o microfone do teclado do celular (funciona sempre, até sem HTTPS);
@@ -810,10 +939,17 @@
     const onScreen = !!(s0.frozen && s0.screen?.navigable);
     const s = onScreen ? { ...s0, slides: s0.screen.slides, index: s0.screen.index, total: s0.screen.total, title: s0.screen.title, slide: s0.screen.slide, itemId: 'tela:' + s0.screen.itemId, songId: null, onScreen } : { ...s0, onScreen };
     state = s;
+    const frz = !!s0.frozen && opt.mirror;
+    document.body.classList.toggle('frz', frz);
+    $('mirrorPrep').hidden = !frz;
+    const prepSrc = frz ? '/screen.html?embed&real' : 'about:blank';
+    if (!$('prepFrame').src.endsWith(prepSrc)) $('prepFrame').src = prepSrc;
+    $('connTx').textContent = s0.frozen ? 'NO TELÃO · CONGELADO' : 'TELÃO';
+    $('conn').classList.toggle('ice', !!s0.frozen);
     $('title').textContent = s.title || 'Nada no telão';
     $('smTitle').textContent = s.title || '';
     renderProgress($('prog'), { slides: s.slides, index: s.index, onPick: goto });
-    $('sub').textContent = s.total ? `${onScreen ? 'No telão (congelado) · ' : ''}${s.index + 1} de ${s.total}` : 'Escolha em Culto ou Louvores';
+    $('sub').textContent = s.total ? `${onScreen ? 'No telão (congelado) · ' : ''}${s.index + 1} de ${s.total}` : 'Escolha em Projeção ou Louvores';
     const nx = s.slides[s.index + 1];
     const nextTxt = nx ? (nx.name ? nx.name + ': ' : '') + stripMarkup(nx.preview || nx.text || '') : s.total ? 'Fim — o próximo item do culto' : '—';
     $('nextTx').textContent = nextTxt;
