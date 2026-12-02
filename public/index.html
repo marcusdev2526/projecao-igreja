@@ -296,6 +296,7 @@
         <button class="btn sm primary" id="bvNext" title="Próximo (→)">▶</button>
         <button class="btn sm" id="bvBlack" title="B">Preta</button>
         <button class="btn sm" id="bvClear" title="C">Sem texto</button>
+        <button class="btn sm" id="bvFreeze" title="Congelar o telão no que está agora e preparar o próximo versículo sem o público ver (tecla C)">❄ Congelar</button>
         <button class="btn sm" id="bvAdd" title="Adicionar a leitura ao culto">+ Culto</button>
       </div>
     </div>
@@ -593,7 +594,11 @@
         <input type="file" id="afFile" multiple hidden>
         <small class="muted">Imagem, vídeo, áudio, PowerPoint, PDF e letras de louvor (.txt, .docx, OpenLyrics, MUFL). Pode mandar vários juntos: entram na projeção na mesma ordem, na qualidade original.</small>
       </div>
-      <label class="chk af-chk"><input type="checkbox" id="afDeck"> Várias imagens juntas viram <b>uma apresentação só</b> (passa com ← →)</label>
+      <div class="af-opts">
+        <label class="chk af-chk"><input type="checkbox" id="afLote"> Criar um <b>lote</b> na projeção com estes arquivos</label>
+        <input id="afLoteName" class="af-lote-in" placeholder="Nome do lote (ex.: Conferência de Missões)" maxlength="60" hidden>
+        <label class="chk af-chk"><input type="checkbox" id="afDeck"> Várias imagens juntas viram <b>uma apresentação só</b> (passa com ← →)</label>
+      </div>
       <div class="af-prog" id="afProg" hidden><span id="afStatus"></span><div class="af-bar"><i id="afBar"></i></div></div>
       <div class="af-h" id="afListH" hidden><b>Chegou na projeção</b><span class="muted small">clique no nome para renomear</span></div>
       <div class="af-list" id="afList"></div>
@@ -603,6 +608,8 @@
       <img id="afQr" alt="QR code">
       <p class="muted small">Leia com a câmera e mande da galeria, do WhatsApp ou dos arquivos. Chega <b>na qualidade original</b> e entra direto nesta projeção.</p>
       <small class="muted" id="afUrl"></small>
+      <div class="af-share"><button class="btn sm" id="afCopy">Copiar link</button><button class="btn sm af-wa" id="afWa">Mandar no WhatsApp</button></div>
+      <p class="muted small">Mande o link para quem vai enviar (pregador, mídia). A pessoa precisa estar <b>no Wi-Fi da igreja</b>.</p>
     </aside>
   </div>
 </dialog>

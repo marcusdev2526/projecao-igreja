@@ -89,6 +89,8 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
     document.querySelectorAll('#bvPer button').forEach((b) => b.classList.toggle('on', +b.dataset.v === (l?.biblePer || 1)));
     $('bvBlack').classList.toggle('on', !!l?.black);
     $('bvClear').classList.toggle('on', !!l?.clear);
+    $('bvFreeze').classList.toggle('on', !!l?.frozen);
+    $('bvFreeze').textContent = l?.frozen ? '❄ Soltar' : '❄ Congelar';
     return on;
   }
   let lastLive = '';
@@ -163,6 +165,7 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
   $('bvNext').onclick = () => cmd({ type: 'next' });
   $('bvBlack').onclick = () => cmd({ type: 'black' });
   $('bvClear').onclick = () => cmd({ type: 'clear' });
+  $('bvFreeze').onclick = () => cmd({ type: 'freeze' });
   $('bvAdd').onclick = async () => {
     const svc = getService();
     if (!svc) return;

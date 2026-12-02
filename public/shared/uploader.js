@@ -13,7 +13,7 @@ export async function pdfToImages(file, onPage) {
     onPage?.(i, doc.numPages);
     const page = await doc.getPage(i);
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(3840 / base.width, Math.sqrt(14e6 / (base.width * base.height)), 8) }); // qualidade máxima (até 4K; o iPhone não desenha canvas muito maior)
+    const viewport = page.getViewport({ scale: Math.min(2560 / base.width, Math.sqrt(14e6 / (base.width * base.height)), 8) }); // nítido no telão (2560) sem demorar; o iPhone não desenha canvas muito maior
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);

@@ -5,13 +5,26 @@ import { sendFiles } from '/shared/uploader.js';
 const KIND_IC = { song: '♪', media: '▶', deck: '▤', text: '✎', seq: '▤' };
 export function initAddFiles({ api, toast, esc, socket, getService, openService, askText }) {
   const $ = (id) => document.getElementById(id);
-  let before = new Set(), errors = [];
+  let before = new Set(), errors = [], loteMade = false, shareUrl = '';
+  $('afLote').onchange = () => { $('afLoteName').hidden = !$('afLote').checked; if ($('afLote').checked) $('afLoteName').focus(); };
+  $('afCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(shareUrl); toast('Link copiado. Cole no WhatsApp para a pessoa enviar os arquivos.'); }
+    catch { window.prompt('Copie o link:', shareUrl); }
+  };
+  $('afWa').onclick = () => {
+    const svc = getService();
+    const msg = `Envie aqui os arquivos para a projeção${svc ? ' (' + svc.title + ')' : ''} — vídeo, imagem, PowerPoint ou PDF. Abra no celular conectado ao Wi-Fi da igreja:\n${shareUrl}`;
+    const u = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    if (window.projApp?.openExternal) window.projApp.openExternal(u); else window.open(u, '_blank');
+  };
 
   $('addFileBtn').onclick = async () => {
     const svc = getService();
     if (!svc) return toast('Abra um culto primeiro');
     before = new Set(svc.items.map((x) => x.id));
     errors = [];
+    loteMade = false;
+    $('afLote').checked = false; $('afLoteName').hidden = true; $('afLoteName').value = '';
     $('afList').innerHTML = '';
     $('afListH').hidden = true;
     $('afProg').hidden = true;
@@ -19,7 +32,7 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     $('addFileDlg').showModal();
     try {
       const r = await api('/api/qr?path=' + encodeURIComponent('/enviar.html?s=' + svc.id));
-      $('afQr').src = r.qr; $('afUrl').textContent = r.url;
+      $('afQr').src = r.qr; $('afUrl').textContent = r.url; shareUrl = r.url;
     } catch { $('afQr').removeAttribute('src'); }
   };
   $('afClose').onclick = () => $('addFileDlg').close();
@@ -34,6 +47,13 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     const svc = getService();
     if (!svc) return;
     $('afProg').hidden = false;
+    // lote: um bloco na projeção; tudo que vier depois (daqui e do celular) fica dentro dele
+    if ($('afLote').checked && !loteMade) {
+      const title = $('afLoteName').value.trim() || 'Lote de arquivos';
+      await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'block', title, text: JSON.stringify({ color: 'outro' }) } });
+      loteMade = true;
+      before.add(-1);
+    }
     const res = await sendFiles(files, {
       serviceId: svc.id,
       asDeck: $('afDeck').checked,

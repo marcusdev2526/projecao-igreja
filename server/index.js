@@ -1699,11 +1699,12 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   const tmpUpload = multer({ dest: tmpDir, limits: { fileSize: 200 * 1024 ** 3 } });
   const PRES_EXT = /\.(pptx?|ppsx?|pps|odp|key)$/i;
   const SONG_EXT = /\.(txt|md|docx|xml|json|mufl|muf)$/i;
-  function addToService(sid, item) {
+  // quiet: vários arquivos de uma vez avisam a tela UMA vez no fim (antes era um recarregamento por arquivo)
+  function addToService(sid, item, quiet) {
     sid = +sid;
     if (!sid || !repo.getService(sid)) return null;
     const id = trackService(sid, 'adicionar item', () => repo.addItem(sid, item));
-    io.emit('service-changed', { id: sid });
+    if (!quiet) io.emit('service-changed', { id: sid });
     return id;
   }
   function mediaItem(file, author) {
@@ -1778,13 +1779,14 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         const type = MEDIA_EXT[ext];
         const title = baseName(orig) + (author ? ' · ' + author : '');
         const it = { kind: 'media', title, text: JSON.stringify({ type, url: '/media/' + encodeURIComponent(name), name: title, after: type === 'video' ? 'tema' : 'stop' }) };
-        const itemId = addToService(req.body.service_id, it);
+        const itemId = addToService(req.body.service_id, it, true);
         results.push({ name: orig, ok: true, kind: 'media', type, itemId, url: '/media/' + encodeURIComponent(name), title, how });
       } catch (e) {
         results.push({ name: orig, ok: false, error: e.code === 'ENOENT' ? 'Arquivo não encontrado' : e.message });
       }
     }
     io.emit('library');
+    if (results.some((r) => r.itemId)) io.emit('service-changed', { id: +req.body.service_id });
     ok(res, { results });
   }));
   app.post('/api/upload', tmpUpload.array('files', 50), wrap(async (req, res) => {
@@ -1796,7 +1798,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       try {
         if (MEDIA_EXT[ext]) {
           const it = mediaItem(f, author);
-          const itemId = addToService(req.guestSid || req.body.service_id, it);
+          const itemId = addToService(req.guestSid || req.body.service_id, it, true);
           results.push({ name: orig, ok: true, kind: 'media', type: MEDIA_EXT[ext], itemId, url: JSON.parse(it.text).url, title: it.title });
         } else if (PRES_EXT.test(orig)) {
           const src = f.path + '.' + ext;
@@ -1805,7 +1807,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
           try {
             const imgs = await convertPresentation(src, out);
             const d = decks.create({ title: baseName(orig), author, images: imgs });
-            const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d));
+            const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d), true);
             results.push({ name: orig, ok: true, kind: 'deck', slides: d.count, itemId });
           } finally {
             fs.rmSync(src, { force: true });
@@ -1822,7 +1824,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
             const dup = repo.findDuplicate(p.title || '', p.artist || '');
             const songId = dup ? dup.id : repo.createSong(src, {});
             if (!dup) queueOfficial(songId);
-            const itemId = addToService(req.guestSid || req.body.service_id, { kind: 'song', song_id: songId });
+            const itemId = addToService(req.guestSid || req.body.service_id, { kind: 'song', song_id: songId }, true);
             results.push({ name: orig, ok: true, kind: 'song', songId, itemId, title: p.title || baseName(orig), existed: !!dup });
           }
         } else {
@@ -1834,6 +1836,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         results.push({ name: orig, ok: false, error: e.message });
       }
     }
+    if (results.some((r) => r.itemId)) io.emit('service-changed', { id: +(req.guestSid || req.body.service_id) });
     io.emit('library');
     ok(res, { results });
   }));

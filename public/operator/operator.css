@@ -2204,3 +2204,9 @@ body.strip .slides .draw-card, body.strip .slides .empty { flex: 1; }
 .item .ren { opacity: 0; } .item:hover .ren { opacity: .8; }
 .item input.ren-in { width: 100%; font: inherit; font-weight: 600; background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 6px; padding: 2px 5px; }
 @media (max-width: 760px) { .af-body { grid-template-columns: 1fr; } .af-qr { border-left: 0; padding-left: 0; } }
+
+.af-opts { display: flex; flex-direction: column; gap: 6px; }
+.af-lote-in { margin-left: 26px; max-width: 380px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px; }
+.af-share { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.af-wa { background: #1f7a45; border-color: #1f7a45; color: #fff; }
+#bvFreeze.on { background: #2b9fd8; border-color: #2b9fd8; color: #fff; }
