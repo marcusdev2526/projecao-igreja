@@ -377,6 +377,11 @@ function renderItems() {
         <span class="arr-ok" title="Enviado ✓">✓</span><button class="x" title="Remover do culto">×</button></div>`;
     }).join('')
     : '<div class="empty">Adicione louvores pelo botão ＋ da lista ao lado</div>';
+  // o que estava aberto no centro saiu da projeção: limpa (ou atualiza o lote)
+  if (selected?.block) {
+    if (!service.items.some((i) => i.id === selected.block.id)) { selected = null; renderSlides(); }
+    else { const mem = blockMembers(selected.block.id); if (mem.join() !== selected.members.map((m) => m.id).join()) showBlock(selected.block.id); }
+  } else if (selected?.item?.id && !selected.libPreview && !service.items.some((i) => i.id === selected.item.id)) { selected = null; renderSlides(); }
   const n = service.items.filter((i) => i.kind !== 'block').length;
   $('svcCount').textContent = n ? `${n} ${n === 1 ? 'item' : 'itens'}` : '';
   paintItemSel();
@@ -417,8 +422,18 @@ $('itemList').onclick = async (e) => {
   if (e.target.closest('[data-act="playblk"]')) return playBlock(id);
   if (e.target.closest('[data-act="savetpl"]')) return saveBlockTpl(blockMembers(id), service.items.find((x) => x.id === id));
   if (e.target.classList.contains('x')) {
+    const it = service.items.find((x) => x.id === id);
+    if (it?.kind === 'block') {
+      const mem = blockMembers(id);
+      if (mem.length && confirm(`Apagar o lote “${it.title}” junto com os ${mem.length} ${mem.length === 1 ? 'item' : 'itens'} dentro dele?\n\nOK = apaga o lote e os itens\nCancelar = apaga só o nome do lote (os itens continuam na projeção)`)) {
+        await api(`/api/services/${service.id}/remove`, { method: 'POST', body: { ids: [id, ...mem] } });
+        if (selected?.block?.id === id || mem.includes(selected?.item?.id)) { selected = null; renderSlides(); }
+        await openService(service.id);
+        return toast(`Lote apagado com ${mem.length} ${mem.length === 1 ? 'item' : 'itens'} · Ctrl+Z desfaz`);
+      }
+    }
     await api('/api/items/' + id, { method: 'DELETE' });
-    if (selected?.item?.id === id) { selected = null; renderSlides(); }
+    if (selected?.item?.id === id || selected?.block?.id === id) { selected = null; renderSlides(); }
     return openService(service.id);
   }
   if (rubberMoved) { rubberMoved = false; return; }

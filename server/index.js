@@ -1337,6 +1337,52 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     io.emit('undo-state', undoInfo());
   }
   const undoInfo = () => ({ undo: undoStack.at(-1)?.label || '', redo: redoStack.at(-1)?.label || '' });
+  // ---- Arquivos que chegaram DIRETO para a projeção (+ Arquivo, QR, link do celular) ----
+  // Se saem da projeção e não são usados em mais nenhum culto/cartaz, vão para a lixeira (Ctrl+Z traz de volta).
+  // O que foi enviado para a biblioteca da Mídia de propósito nunca é apagado aqui.
+  const inboxGet = () => { try { const v = JSON.parse(repo.getSetting('media_inbox', '{}')); return { media: v.media || [], decks: v.decks || [] }; } catch { return { media: [], decks: [] }; } };
+  const inboxSet = (v) => repo.setSetting('media_inbox', JSON.stringify(v));
+  function inboxAdd(kind, v) { const ib = inboxGet(); if (!ib[kind].includes(v)) ib[kind].push(v); inboxSet(ib); }
+  const usedInItems = (needle) => !!db.prepare('SELECT 1 FROM service_item WHERE instr(text, ?) > 0 LIMIT 1').get(needle);
+  function sweepInbox() {
+    const ib = inboxGet();
+    let gone = 0;
+    let posterNames = [];
+    try { posterNames = JSON.parse(repo.getSetting('posters', '[]')); } catch {}
+    ib.media = ib.media.filter((name) => {
+      const enc = encodeURIComponent(name);
+      if (usedInItems('/media/' + enc) || (live.base?.url || '').includes(enc) || posterNames.includes(name)) return true;
+      const f = path.join(mediaDir, name);
+      if (fs.existsSync(f)) { fs.mkdirSync(trashDir, { recursive: true }); const t = path.join(trashDir, name); fs.renameSync(f, t); try { fs.utimesSync(t, new Date(), new Date()); } catch {} gone++; }
+      return false;
+    });
+    ib.decks = ib.decks.filter((id) => {
+      if (usedInItems('"deck":"' + id + '"') || usedInItems('"deck":' + JSON.stringify(id))) return true;
+      const src = path.join(decks.dir, id);
+      if (fs.existsSync(src)) { fs.mkdirSync(trashDir, { recursive: true }); fs.rmSync(path.join(trashDir, 'deck-' + id), { recursive: true, force: true }); fs.renameSync(src, path.join(trashDir, 'deck-' + id)); try { fs.utimesSync(path.join(trashDir, 'deck-' + id), new Date(), new Date()); } catch {} gone++; }
+      return false;
+    });
+    inboxSet(ib);
+    if (gone) io.emit('library');
+  }
+  // Ctrl+Z: itens voltaram para a projeção → os arquivos deles voltam da lixeira
+  function reviveFiles(rows) {
+    let back = 0;
+    for (const r of rows) {
+      const t = String(r.text || '');
+      for (const m of t.matchAll(/\/media\/([^"?#\\]+)/g)) {
+        let name; try { name = path.basename(decodeURIComponent(m[1])); } catch { continue; }
+        const f = path.join(mediaDir, name), tr = path.join(trashDir, name);
+        if (!fs.existsSync(f) && fs.existsSync(tr)) { fs.renameSync(tr, f); inboxAdd('media', name); back++; }
+      }
+      const d = t.match(/"deck":"?([\w-]+)"?/);
+      if (d) {
+        const src = path.join(decks.dir, d[1]), tr = path.join(trashDir, 'deck-' + d[1]);
+        if (!fs.existsSync(src) && fs.existsSync(tr)) { fs.renameSync(tr, src); inboxAdd('decks', d[1]); back++; }
+      }
+    }
+    if (back) io.emit('library');
+  }
   function trackService(sid, label, fn) {
     sid = +sid;
     if (!sid) return fn();
@@ -1345,7 +1391,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const after = repo.snapshotItems(sid);
     if (JSON.stringify(before) === JSON.stringify(after)) return out;
     const last = undoStack.at(-1);
-    const apply = (rows) => () => { repo.restoreItems(sid, rows); io.emit('service-changed', { id: sid, by: 'undo' }); };
+    const apply = (rows) => () => { repo.restoreItems(sid, rows); reviveFiles(rows); sweepInbox(); io.emit('service-changed', { id: sid, by: 'undo' }); };
     if (last && last.sid === sid && (last.base || last.label) === label && Date.now() - last.t < 2500 && !redoStack.length) {
       last.after = after; last.redo = apply(after); last.t = Date.now(); last.n = (last.n || 1) + 1;
       if (last.n > 1 && label.startsWith('adicionar')) last.label = 'adicionar ' + last.n + ' itens';
@@ -1412,6 +1458,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const sid = +req.params.id;
     const ids = (req.body.ids || []).map(Number).filter((id) => repo.itemServiceId(id) === sid);
     if (ids.length) trackService(sid, ids.length > 1 ? `tirar ${ids.length} itens` : 'remover item', () => ids.forEach((id) => repo.deleteItem(id)));
+    sweepInbox();
     io.emit('service-changed', { id: sid, by: 'undo' });
     ok(res, { removed: ids.length });
   }));
@@ -1521,7 +1568,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     s ? ok(res, s) : res.status(404).json({ error: 'Culto não encontrado' });
   });
   app.put('/api/services/:id', wrap((req, res) => { repo.renameService(+req.params.id, req.body.title, req.body.date); ok(res); }));
-  app.delete('/api/services/:id', (req, res) => { repo.deleteService(+req.params.id); ok(res); });
+  app.delete('/api/services/:id', (req, res) => { repo.deleteService(+req.params.id); sweepInbox(); ok(res); });
   app.post('/api/services/:id/items', wrap((req, res) => {
     if (req.guestSongOnly) {
       const song = repo.getSong(+req.body.song_id);
@@ -1546,6 +1593,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   app.delete('/api/items/:id', (req, res) => {
     const sid = repo.itemServiceId(+req.params.id);
     trackService(sid, 'remover item', () => repo.deleteItem(+req.params.id));
+    sweepInbox();
     if (req.query.by === 'celular') io.emit('service-changed', { id: sid, by: 'celular' });
     ok(res);
   });
@@ -1704,7 +1752,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     if (f.startsWith(mediaDir) && fs.existsSync(f) && fs.statSync(f).isFile()) {
       // vai para a lixeira (dá para desfazer com Ctrl+Z); a lixeira se limpa sozinha depois de 7 dias
       const t = path.join(trashDir, name);
-      const toTrash = () => { fs.mkdirSync(trashDir, { recursive: true }); if (fs.existsSync(f)) fs.renameSync(f, t); io.emit('library'); };
+      const toTrash = () => { fs.mkdirSync(trashDir, { recursive: true }); if (fs.existsSync(f)) { fs.renameSync(f, t); try { fs.utimesSync(t, new Date(), new Date()); } catch {} } io.emit('library'); };
       toTrash();
       pushUndo({ group: 'media-del', groupLabel: (n) => 'apagar ' + n + ' mídias', label: 'apagar a mídia “' + (mediaTitles()[name] || name) + '”', undo: () => { if (fs.existsSync(t)) { fs.renameSync(t, f); } io.emit('library'); }, redo: toTrash });
     }
@@ -1762,6 +1810,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     files.forEach((f) => { const ext = path.extname(fixName(f.originalname)).toLowerCase(); fs.renameSync(f.path, f.path + ext); f.path += ext; });
     const d = decks.create({ title: req.body.title, author: req.body.author, images: files.map((f) => f.path), auto: req.body.auto, loop: req.body.loop === '1' || req.body.loop === 'true' });
     const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d));
+    if (itemId) inboxAdd('decks', d.id);
     io.emit('library');
     ok(res, { deck: d, itemId });
   }));
@@ -1771,6 +1820,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const ok2 = names.filter((f) => fs.existsSync(f));
     const d = decks.create({ title: req.body.title || 'Avisos', images: ok2, auto: req.body.auto ?? 8, loop: req.body.loop ?? true, move: false });
     const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d));
+    if (itemId) inboxAdd('decks', d.id);
     io.emit('library');
     ok(res, { deck: d, itemId });
   }));
@@ -1798,6 +1848,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         const title = baseName(orig) + (author ? ' · ' + author : '');
         const it = { kind: 'media', title, text: JSON.stringify({ type, url: '/media/' + encodeURIComponent(name), name: title, after: type === 'video' ? 'tema' : 'stop' }) };
         const itemId = addToService(req.body.service_id, it, true);
+        if (itemId) inboxAdd('media', name);
         results.push({ name: orig, ok: true, kind: 'media', type, itemId, url: '/media/' + encodeURIComponent(name), title, how });
       } catch (e) {
         results.push({ name: orig, ok: false, error: e.code === 'ENOENT' ? 'Arquivo não encontrado' : e.message });
@@ -1817,6 +1868,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         if (MEDIA_EXT[ext]) {
           const it = mediaItem(f, author);
           const itemId = addToService(req.guestSid || req.body.service_id, it, true);
+          if (itemId) inboxAdd('media', decodeURIComponent(JSON.parse(it.text).url.split('/media/')[1]));
           results.push({ name: orig, ok: true, kind: 'media', type: MEDIA_EXT[ext], itemId, url: JSON.parse(it.text).url, title: it.title });
         } else if (PRES_EXT.test(orig)) {
           const src = f.path + '.' + ext;
@@ -1826,6 +1878,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
             const imgs = await convertPresentation(src, out);
             const d = decks.create({ title: baseName(orig), author, images: imgs });
             const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d), true);
+            if (itemId) inboxAdd('decks', d.id);
             results.push({ name: orig, ok: true, kind: 'deck', slides: d.count, itemId });
           } finally {
             fs.rmSync(src, { force: true });
