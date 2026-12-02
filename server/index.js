@@ -559,6 +559,9 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     }
   }
 
+  // Tela preta, Sem letra, Logo, Cartaz e Espera: um de cada vez (ligar um desliga os outros)
+  const OVERLAYS = ['black', 'clear', 'logo', 'showBase', 'waiting'];
+  function onlyOverlay(k) { for (const x of OVERLAYS) if (x !== k) live[x] = false; }
   function handleCmd(c = {}) {
     // no cartaz, a primeira seta só volta para o slide onde estava (não pula)
     if (live.showBase && (c.type === 'next' || c.type === 'prev')) { live.showBase = false; return broadcast(); }
@@ -569,13 +572,13 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       case 'base-set':
         live.base = c.url ? { url: String(c.url), mtype: c.mtype === 'video' ? 'video' : 'image', name: String(c.name || '') } : null;
         repo.setSetting('base', JSON.stringify(live.base));
-        if (c.show && live.base) live.showBase = true;
+        if (c.show && live.base) { live.showBase = true; onlyOverlay('showBase'); }
         if (!live.base) live.showBase = false;
         break;
       case 'base-show':
         if (!live.base) return;
         live.showBase = typeof c.value === 'boolean' ? c.value : true;
-        if (live.showBase) { live.logo = false; live.waiting = false; }
+        if (live.showBase) onlyOverlay('showBase');
         break;
       case 'service':
         if (live.serviceId !== (c.id ?? null)) live.timing = { serviceStart: null, blockId: null, blockStart: null };
@@ -822,6 +825,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         break;
       case 'black':
         live.black = typeof c.value === 'boolean' ? c.value : !live.black;
+        if (live.black) onlyOverlay('black');
         break;
       case 'test-grid':
         // grade de ajuste no telão: mostra a borda da tela e a área onde a letra fica
@@ -857,11 +861,11 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       }
       case 'logo':
         live.logo = typeof c.value === 'boolean' ? c.value : !live.logo;
-        if (live.logo) live.waiting = false;
+        if (live.logo) onlyOverlay('logo');
         break;
       case 'waiting':
         live.waiting = typeof c.value === 'boolean' ? c.value : !live.waiting;
-        if (live.waiting) live.logo = false;
+        if (live.waiting) onlyOverlay('waiting');
         break;
       case 'timer':
         if (c.action === 'start') { live.timing.serviceStart = Date.now(); if (live.timing.blockId) live.timing.blockStart = Date.now(); }
@@ -879,6 +883,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         break;
       case 'clear':
         live.clear = typeof c.value === 'boolean' ? c.value : !live.clear;
+        if (live.clear) onlyOverlay('clear');
         break;
       case 'mode': {
         if (!['pt', 'pt-en', 'en', 'en-pt'].includes(c.value)) return;
@@ -1067,8 +1072,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       if (p.after === 'next' && p.itemId && p.itemId === live.itemId) return nextItem(1) ?? broadcast();
       // vídeo acabou: vai direto para o cartaz fixo (como apertar Esc); sem cartaz, fica a logo da igreja — nunca a tela vazia
       if (p.after === 'tema' && p.type === 'video' && (live.kind === 'media' || live.kind === 'seq')) {
-        if (live.base) { live.showBase = true; live.logo = false; } else live.logo = true;
-        live.waiting = false;
+        if (live.base) { live.showBase = true; onlyOverlay('showBase'); } else { live.logo = true; onlyOverlay('logo'); }
       }
       broadcast();
     }));
