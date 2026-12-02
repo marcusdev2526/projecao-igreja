@@ -291,9 +291,10 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (selScope === 'items' && service) { itemSel = new Set(service.items.map((i) => i.id)); paintItemSel(); }
     else { songSel = [...document.querySelectorAll('#songList .song')].map((r) => +r.dataset.id); paintSongSel(); }
-  } else if (e.key === 'Escape' && (itemSel.size > 1 || songSel.length > 1)) {
+  } else if (e.key === 'Escape' && (itemSel.size > 1 || songSel.length > 1 || document.body.classList.contains('isel'))) {
     e.stopImmediatePropagation();
     itemSel.clear(); songSel = []; paintItemSel(); paintSongSel();
+    if (document.body.classList.contains('isel')) setISel(false);
   } else if ((e.key === 'Delete' || e.key === 'Backspace') && selScope === 'items' && itemSel.size) {
     e.preventDefault();
     removeSelected();
@@ -344,7 +345,7 @@ function blockRow(it) {
   const j = jsonOf(it.text);
   const cur = live?.timing?.blockId === it.id;
   return `<div class="item block ${cur ? 'cur' : ''}" draggable="true" data-id="${it.id}" style="--bc:${BLOCK_COLORS[j.color] || BLOCK_COLORS.outro}">
-    <span class="b-dot"></span><span class="b-name">${esc(it.title)}</span>
+    <span class="ck"></span><span class="b-dot"></span><span class="b-name">${esc(it.title)}</span>
     <button class="b-min" data-act="min" title="Tempo previsto (clique para mudar)">${j.minutes ? j.minutes + ' min' : 'sem tempo'}</button>
     <button class="b-save" data-act="savetpl" title="Guardar este bloco com os itens dele como bloco pronto (para repetir em outros cultos)">⤓</button>
     <button class="x" title="Remover bloco">×</button></div>`;
@@ -355,7 +356,7 @@ function renderItems() {
     ? service.items.map((it, i) => {
       if (it.kind === 'block') { bc = BLOCK_COLORS[jsonOf(it.text).color] || BLOCK_COLORS.outro; return blockRow(it); }
       return `<div class="item ${bc ? 'in-block' : ''} ${selected?.item?.id === it.id ? 'sel' : ''} ${live?.itemId === it.id ? 'live' : ''}" draggable="true" data-id="${it.id}" style="${bc ? '--bc:' + bc : ''}">
-        <div class="n">${MEDIA ? MEDIA.badge(it) : i + 1}</div>
+        <span class="ck"></span><div class="n">${MEDIA ? MEDIA.badge(it) : i + 1}</div>
         <div class="info"><div class="t">${esc(it.kind === 'song' ? it.song_title : it.title || 'Aviso')}</div>
         <div class="a">${MEDIA?.itemSub(it) ? esc(MEDIA.itemSub(it)) : it.kind === 'song' ? (MEDIA?.hasAudio(it) ? '<span class="badge pb">playback</span> ' : '') + esc(it.song_artist || '') + (it.has_en ? ' · ' + enBadge(it.has_en) : enPending.has(it.song_id) ? ' · <span class="badge auto pulse">traduzindo…</span>' : wantsEn() ? ' · <span class="badge no-en" data-song="' + it.song_id + '" title="' + (aiState.hasKey ? 'Não deu para traduzir — clique para abrir' : 'Cadastre a chave da IA em Configurações para traduzir sozinho') + '">sem inglês</span>' : '') : it.kind === 'bible' ? 'Bíblia' : 'Aviso / texto'}</div></div>
         ${it.kind === 'song' ? '<button class="mini aud" data-act="aud" title="Playback (áudio junto com a letra)">' + (MEDIA ? MEDIA.icon('audio') : '♪') + '</button>' : '<button class="mini ren" data-act="ren" title="Mudar o nome">✎</button>'}
@@ -375,6 +376,18 @@ $('itemList').onclick = async (e) => {
   const row = e.target.closest('.item');
   if (!row) return;
   const id = +row.dataset.id;
+  if (document.body.classList.contains('isel')) {
+    if (rubberMoved) { rubberMoved = false; return; }
+    if (e.shiftKey && itemAnchor != null) selRange(id);
+    else {
+      // marcar um lote/bloco marca (ou desmarca) junto tudo o que está dentro dele
+      const grp = row.classList.contains('block') ? [id, ...blockMembers(id)] : [id];
+      const on = !itemSel.has(id);
+      grp.forEach((x) => (on ? itemSel.add(x) : itemSel.delete(x)));
+      itemAnchor = id;
+    }
+    return paintItemSel();
+  }
   if (e.target.dataset.song) return openEditor(+e.target.dataset.song);
   if (e.target.closest('[data-act="aud"]')) return MEDIA.openAudioFor(service.items.find((x) => x.id === id));
   if (e.target.closest('[data-act="ren"]')) return ADDF.rename(id);
@@ -414,9 +427,49 @@ function selRange(id) {
 function paintItemSel() {
   const have = new Set(service?.items.map((i) => i.id) || []);
   for (const id of itemSel) if (!have.has(id)) itemSel.delete(id);
-  document.querySelectorAll('#itemList .item').forEach((el) => el.classList.toggle('msel', itemSel.size > 1 && itemSel.has(+el.dataset.id)));
-  $('itemSelBar').hidden = itemSel.size < 2;
+  const isel = document.body.classList.contains('isel');
+  document.querySelectorAll('#itemList .item').forEach((el) => el.classList.toggle('msel', (isel || itemSel.size > 1) && itemSel.has(+el.dataset.id)));
+  $('itemSelBar').hidden = !isel && itemSel.size < 2;
   $('itemSelN').textContent = itemSel.size;
+  const all = service?.items.length || 0;
+  $('itemSelAll').checked = all > 0 && itemSel.size === all;
+  $('itemSelAll').indeterminate = itemSel.size > 0 && itemSel.size < all;
+  $('itemSelBar').querySelectorAll('.sb-acts button').forEach((b) => (b.disabled = !itemSel.size));
+}
+// modo "Selecionar": caixinhas em cada item; clicar marca/desmarca (não projeta)
+function setISel(on) {
+  document.body.classList.toggle('isel', on);
+  $('itemSelMode').classList.toggle('on', on);
+  $('itemSelMode').textContent = on ? '✓ Concluir' : '☑ Selecionar';
+  if (!on) itemSel.clear();
+  paintItemSel();
+}
+$('itemSelMode').onclick = () => setISel(!document.body.classList.contains('isel'));
+$('itemSelAll').onchange = () => {
+  if (!document.body.classList.contains('isel')) setISel(true);
+  itemSel = $('itemSelAll').checked && service ? new Set(service.items.map((i) => i.id)) : new Set();
+  paintItemSel();
+};
+// Juntar em lote: um bloco com nome e os itens marcados embaixo dele
+async function groupLote() {
+  const sel = orderedSel().filter((id) => service.items.find((i) => i.id === id)?.kind !== 'block');
+  if (!sel.length) return toast('Marque os itens do lote');
+  const name = await askText('Nome do lote (ex.: Conferência de Missões, Fotos do retiro):', '');
+  if (name == null) return;
+  const r = await api(`/api/services/${service.id}/items`, { method: 'POST', body: { kind: 'block', title: name.trim() || 'Lote', text: JSON.stringify({ color: 'outro' }) } });
+  const orig = service.items.map((i) => i.id);
+  const set = new Set(sel);
+  const first = orig.findIndex((id) => set.has(id));
+  const before = orig.slice(0, first).filter((id) => !set.has(id));
+  const after = orig.slice(first).filter((id) => !set.has(id));
+  // o que vem depois do lote entraria nele (bloco vai até o próximo bloco): então o lote vai para o fim
+  const inPlace = !after.length || service.items.find((i) => i.id === after[0])?.kind === 'block';
+  const ids = inPlace ? [...before, r.id, ...sel, ...after] : [...before, ...after, r.id, ...sel];
+  await api(`/api/services/${service.id}/reorder`, { method: 'POST', body: { ids } });
+  itemSel.clear();
+  await openService(service.id);
+  setISel(false);
+  toast(`Lote “${name.trim() || 'Lote'}” com ${sel.length} ${sel.length === 1 ? 'item' : 'itens'}${inPlace ? '' : ' (foi para o fim da projeção)'}`);
 }
 const orderedSel = () => service.items.filter((i) => itemSel.has(i.id)).map((i) => i.id);
 // itens que pertencem a um bloco: do bloco até o próximo bloco
@@ -452,7 +505,8 @@ $('itemSelBar').onclick = (e) => {
   const a = e.target.closest('[data-sb]')?.dataset.sb;
   if (a === 'del') removeSelected();
   else if (a === 'tpl') saveBlockTpl(orderedSel());
-  else if (a === 'x') { itemSel.clear(); paintItemSel(); }
+  else if (a === 'lote') groupLote();
+  else if (a === 'x') { itemSel.clear(); setISel(false); }
 };
 // Laço de seleção: clique num espaço vazio da lista (ou Shift + arrastar sobre os itens) e arraste
 (() => {

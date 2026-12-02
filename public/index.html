@@ -47,7 +47,7 @@
   <!-- Esquerda: roteiro do culto -->
   <aside class="left-col">
   <section class="panel" id="service">
-    <div class="col-title"><h2>Projeção</h2><span id="svcCount"></span><button class="side-tg" id="leftTg" title="Recolher a Projeção (fica só a lista de ícones)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button></div>
+    <div class="col-title"><h2>Projeção</h2><span id="svcCount"></span><button class="isel-btn" id="itemSelMode" title="Marcar itens com caixinhas para apagar ou juntar num lote">☑ Selecionar</button><button class="side-tg" id="leftTg" title="Recolher a Projeção (fica só a lista de ícones)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg></button></div>
     <div class="panel-h">
       <select id="serviceSel" class="sel"></select>
       <div class="acts"><button class="btn sm" id="newServiceBtn" title="Novo culto">+ Culto</button></div>
@@ -57,7 +57,16 @@
       <button class="link" id="reqBtn" title="O ministro de louvor monta a lista pelo celular">Pedidos pelo celular</button>
       <span class="svc-scale" id="svcScale"></span>
     </div>
-    <div class="sel-bar" id="itemSelBar" hidden><span><b id="itemSelN">0</b> selecionados</span><button class="btn sm danger" data-sb="del" title="Tirar do culto (Delete) · Ctrl+Z desfaz">Tirar</button><button class="btn sm" data-sb="tpl" title="Guardar estes itens como um bloco para repetir (ex.: Quarta-feira, Congresso)">Salvar bloco pronto</button><button class="sb-x" data-sb="x" title="Limpar seleção (Esc)">×</button></div>
+    <div class="sel-bar" id="itemSelBar" hidden>
+      <label class="sb-all" title="Marcar todos (Ctrl+A)"><input type="checkbox" id="itemSelAll"> Tudo</label>
+      <span><b id="itemSelN">0</b> selecionados</span>
+      <button class="sb-x" data-sb="x" title="Sair da seleção (Esc)">×</button>
+      <div class="sb-acts">
+        <button class="btn sm danger" data-sb="del" title="Apagar da projeção (Delete) · Ctrl+Z desfaz">🗑 Apagar</button>
+        <button class="btn sm" data-sb="lote" title="Juntar os marcados num lote (grupo com nome) na projeção">▦ Juntar em lote</button>
+        <button class="btn sm" data-sb="tpl" title="Guardar estes itens como um bloco para repetir em outros cultos (ex.: Quarta-feira, Congresso)">⤓ Bloco pronto</button>
+      </div>
+    </div>
     <div class="list" id="itemList" tabindex="-1"></div>
     <div class="panel-f"><button class="btn sm" id="addBlockBtn" title="Separar o culto em partes (Abertura, Louvor, Palavra…) com tempo previsto">+ Bloco</button><button class="btn sm primary" id="addFileBtn" title="Imagem, vídeo, PowerPoint, PDF ou letra de louvor — do computador ou do celular (QR). Entra direto na projeção">+ Arquivo</button><button class="btn sm" id="addTextBtn" title="Aviso de texto. Dica: arraste os itens para mudar a ordem">+ Aviso</button></div>
   </section>

@@ -2210,3 +2210,18 @@ body.strip .slides .draw-card, body.strip .slides .empty { flex: 1; }
 .af-share { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .af-wa { background: #1f7a45; border-color: #1f7a45; color: #fff; }
 #bvFreeze.on { background: #2b9fd8; border-color: #2b9fd8; color: #fff; }
+
+/* Seleção com caixinhas na Projeção */
+.isel-btn { margin-left: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 7px; padding: 3px 8px; font-size: 11.5px; cursor: pointer; white-space: nowrap; }
+.isel-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sel-bar { flex-wrap: wrap; row-gap: 6px; }
+.sel-bar .sb-all { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.sel-bar .sb-all input { accent-color: var(--accent); width: 15px; height: 15px; }
+.sel-bar .sb-acts { flex-basis: 100%; display: flex; gap: 5px; flex-wrap: wrap; }
+.sel-bar .sb-acts .btn.sm { flex: 1 1 auto; }
+#itemList .item .ck { display: none; }
+body.isel #itemList .item .ck { display: block; flex: none; width: 18px; height: 18px; border-radius: 5px; border: 2px solid #4a5568; margin-right: 2px; position: relative; align-self: center; }
+body.isel #itemList .item.msel .ck { background: var(--accent); border-color: var(--accent); }
+body.isel #itemList .item.msel .ck::after { content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+body.isel #itemList .item { cursor: pointer; }
+body.isel #itemList .item .x, body.isel #itemList .item .mini { display: none; }
