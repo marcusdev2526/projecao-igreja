@@ -193,7 +193,8 @@ export function tickWaiting(root) {
 }
 
 // Cria um palco 1920x1080 que se ajusta ao tamanho do container
-export function createStage(container, { live = false } = {}) {
+export function createStage(container, opts = {}) {
+  const { live = false } = opts;
   container.classList.add('stage-host');
   const stage = document.createElement('div');
   stage.className = 'stage';
@@ -220,7 +221,12 @@ export function createStage(container, { live = false } = {}) {
       }
       const s = Math.min(w / W, h / 1080);
       if (Math.abs((api.lastS || 0) - s) > 0.001) { api.lastS = s; requestAnimationFrame(() => stage.querySelectorAll('.content-layer').forEach(fit)); }
-      stage.style.transform = `translate(${(w - W * s) / 2}px, ${(h - 1080 * s) / 2}px) scale(${s})`;
+      if (opts.small) {
+        // miniatura (celular): desenha já pequeno (zoom), em vez de desenhar em Full HD e encolher.
+        // No iPhone isso evita estourar a memória (várias camadas de 1920×1080 dentro de cada miniatura).
+        stage.style.zoom = s;
+        stage.style.transform = `translate(${(w - W * s) / 2 / s}px, ${(h - 1080 * s) / 2 / s}px)`;
+      } else stage.style.transform = `translate(${(w - W * s) / 2}px, ${(h - 1080 * s) / 2}px) scale(${s})`;
     },
     // def = definição de tema personalizado (opcional); sem def usa um tema pronto
     setTheme(id, def) {

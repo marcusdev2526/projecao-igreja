@@ -48,7 +48,7 @@
   // ?real = mostra o que está preparado (ignora o congelamento) — usado no monitor "Preparado" do painel
   const realView = new URLSearchParams(location.search).has('real');
   if (embedded) document.body.classList.add('embedded');
-  const stage = createStage(document.getElementById('host'), { live: true });
+  const stage = createStage(document.getElementById('host'), { live: true, small: QS.has('lite') });
   // ?lite = miniatura no celular: fundo animado (design) fica parado, para não pesar
   if (QS.has('lite')) stage.el.dataset.live = '0';
   let lastKey = '';
