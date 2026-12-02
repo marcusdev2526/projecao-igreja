@@ -670,7 +670,34 @@ function markLiveSlide(scroll) {
     : live.itemId === selected.item.id);
   document.querySelectorAll('.slide').forEach((el) => el.classList.toggle('live', isLive && +el.dataset.i === live.index));
   const el = document.querySelector('.slide.live');
-  if (el && scroll !== false) el.scrollIntoView({ block: 'nearest' });
+  if (el && scroll !== false) el.scrollIntoView({ block: 'nearest', inline: document.body.classList.contains('strip') ? 'center' : 'nearest', behavior: 'smooth' });
+}
+// Trechos lado a lado: faixa que se arrasta para o lado (roda do mouse também anda para o lado)
+function setStrip(on) {
+  document.body.classList.toggle('strip', on);
+  $('stripBtn').classList.toggle('on', on);
+  $('stripBtn').textContent = on ? '▦ Grade' : '▭ Lado a lado';
+  try { localStorage.setItem('slidesStrip', on ? '1' : '0'); } catch {}
+  markLiveSlide(true);
+}
+$('stripBtn').onclick = () => setStrip(!document.body.classList.contains('strip'));
+setStrip((() => { try { return localStorage.getItem('slidesStrip') === '1'; } catch { return false; } })());
+$('slideGrid').addEventListener('wheel', (e) => {
+  if (!document.body.classList.contains('strip') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  $('slideGrid').scrollLeft += e.deltaY;
+}, { passive: false });
+{
+  let sx = null, sl = 0, moved = false;
+  const g = $('slideGrid');
+  g.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('strip') || e.button !== 0 || e.pointerType === 'touch') return; sx = e.clientX; sl = g.scrollLeft; moved = false; });
+  addEventListener('pointermove', (e) => {
+    if (sx == null) return;
+    const dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) > 6) { moved = true; g.classList.add('dragging'); }
+    if (moved) g.scrollLeft = sl - dx;
+  });
+  addEventListener('pointerup', () => { if (sx == null) return; sx = null; g.classList.remove('dragging'); if (moved) { const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; g.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => g.removeEventListener('click', stop, true), 50); } });
 }
 $('slideGrid').onclick = (e) => {
   const d = e.target.closest('[data-draw]');
@@ -984,6 +1011,11 @@ document.addEventListener('keydown', (e) => {
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); cmd({ type: 'prev' }); }
   else if (k === 't' || e.key === '.') cmd({ type: 'black' });
   else if (k === 'o') cmd({ type: 'logo' });
+  else if (e.key === '0') {
+    // 0: tira a letra/apresentação e mostra o cartaz fixado (sem cartaz: a logo)
+    if (live?.base) cmd({ type: 'base-show', value: true });
+    else { cmd({ type: 'logo' }); toast('Nenhum cartaz fixado — mostrando a logo. Fixe um no botão Cartaz.'); }
+  }
 });
 
 // Desfazer / refazer: Ctrl+Z e Ctrl+Y (ou Ctrl+Shift+Z). Dentro de campos de texto fica o desfazer normal do texto.

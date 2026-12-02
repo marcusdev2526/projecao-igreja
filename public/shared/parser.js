@@ -57,6 +57,65 @@ function matchLabel(t) {
   return { prefix: def.prefix, num, name: def.name, type: def.type, repeat };
 }
 
+// ---- letra bilíngue escrita de outros jeitos (além do "| tradução" embaixo de cada linha)
+// "Inglês", "[English]", "--- Versão em inglês ---", "Santo pra sempre - Inglês": a partir daqui é a tradução
+const EN_MARK = /^[\s\-=–—_*([]*(?:[^\n]{0,60}?\s[-–(]\s*)?(?:vers[aã]o\s+(?:em\s+)?|letra\s+(?:em\s+)?)?(?:ingl[eê]s|english|tradu[cç][aã]o)\s*[)\]]?[\s\-=–—_*:]*$/i;
+const EN_W = new Set("the you your yours i i'm you're my mine is are was were and to of in on for with all be we our ours us love lord god king holy praise heart soul will never forever it it's this that who what how here there now worthy name glory grace power sing".split(' '));
+const PT_W = new Set('o os as que de do da dos das em no na um uma eu tu ele meu minha teu tua deus senhor pra para com nao e se te ti seu sua vem sou es nos vos ao meus teus'.split(' '));
+function lineLang(t) {
+  const s = String(t || '').replace(/[*_^~]/g, '').toLowerCase();
+  if (/[ãõçáéíóúâêôà]/.test(s)) return 'pt';
+  const w = s.match(/[a-z']+/g) || [];
+  let en = 0, pt = 0;
+  for (const x of w) {
+    if (EN_W.has(x) || /th|w|y|k|sh|ck|ee|oo|gh|ing$|ness$|ful$/.test(x)) en++; // letras/terminações raras no português
+    else if (PT_W.has(x) || /(nh|lh|cao|coes|oes|mente)$|^(nh|lh)|nh|lh/.test(x)) pt++;
+  }
+  if (en > pt && en >= 1) return 'en';
+  if (pt > en) return 'pt';
+  return '?';
+}
+const blockIsEn = (b) => { const l = b.lines.map((x) => lineLang(x.pt)); return l.length > 0 && !l.includes('pt') && l.filter((x) => x === 'en').length >= Math.ceil(l.length * 0.6); };
+function pairBilingual(blocks) {
+  // 1) português e inglês alternados, linha sim linha não
+  for (const b of blocks) {
+    if (b.lines.length < 2 || b.lines.length % 2 || b.lines.some((l) => l.en)) continue;
+    const langs = b.lines.map((l) => lineLang(l.pt));
+    const odd = langs.filter((_, i) => i % 2), even = langs.filter((_, i) => i % 2 === 0);
+    if (odd.includes('pt') || even.includes('en') || odd.filter((x) => x === 'en').length < Math.ceil(odd.length * 0.6)) continue;
+    // "Yahweh", "Hosana", "Shalom" soltos não são tradução: a linha em inglês precisa ser uma frase
+    if (b.lines.some((l, i) => i % 2 && l.pt.trim().split(/\s+/).length < 3)) continue;
+    const out = [];
+    for (let i = 0; i < b.lines.length; i += 2) out.push({ ...b.lines[i], en: b.lines[i + 1].pt.replace(/[*_^~]/g, '') });
+    b.lines = out;
+  }
+  // 2) tradução em estrofes separadas, depois do português (com marca "Inglês" ou toda no fim)
+  const withLines = blocks.filter((b) => b.lines.length);
+  const enB = withLines.filter((b) => b.enHalf || blockIsEn(b));
+  const ptB = withLines.filter((b) => !enB.includes(b));
+  if (!enB.length || !ptB.length || ptB.some((b) => b.lines.some((l) => l.en))) return blocks;
+  const marked = enB.some((b) => b.enHalf);
+  const firstEn = blocks.indexOf(enB[0]), lastPt = blocks.indexOf(ptB[ptB.length - 1]);
+  if (!marked && !(firstEn > lastPt && enB.length >= 2)) return blocks; // um refrão cantado em inglês no meio fica como está
+  const used = new Set(), plan = [];
+  for (const e of enB) {
+    const sameLab = e.label?.type && e.label.type !== 'custom' ? ptB.find((p) => !used.has(p) && p.label?.type === e.label.type && (p.label.num || '') === (e.label.num || '') && p.lines.length === e.lines.length) : null;
+    const next = ptB.find((p) => !used.has(p));
+    const target = sameLab || (next && next.lines.length === e.lines.length ? next : null);
+    if (!target) {
+      // refrão repetido por extenso no inglês: o português já tem a tradução desse refrão
+      if (e.label?.type === 'refrao' && plan.some(([p]) => p.label?.type === 'refrao')) { plan.push([null, e]); continue; }
+      return blocks; // não deu para casar com segurança: deixa como está
+    }
+    used.add(target);
+    plan.push([target, e]);
+  }
+  for (const [p, e] of plan) if (p) p.lines = p.lines.map((l, i) => ({ ...l, en: e.lines[i].pt.replace(/[*_^~]/g, '') }));
+  const drop = new Set(enB);
+  // rótulos vazios dentro da parte em inglês (ex.: "[Chorus]" repetindo) também saem
+  return blocks.filter((b) => !drop.has(b) && !(b.enHalf && !b.lines.length) && !(!b.lines.length && blocks.indexOf(b) > firstEn && marked));
+}
+
 const keyOf = (lines) => lines.map((l) => l.pt.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')).join('|');
 
 export function parseSong(text) {
@@ -65,6 +124,7 @@ export function parseSong(text) {
   const blocks = []; // {label|null, lines:[], repeat}
   let cur = null;
   let pendingChords = '';
+  let enHalf = false;
   let i = 0;
   while (i < lines.length && !lines[i].trim()) i++;
   if (i < lines.length) {
@@ -95,6 +155,7 @@ export function parseSong(text) {
       if (cur && cur.lines.length) cur = null;
       continue;
     }
+    if (!t.startsWith('|') && EN_MARK.test(t) && !META.test(t)) { enHalf = true; cur = null; continue; }
     const lab = matchLabel(t);
     if (lab) {
       // "[Verso 4]" seguido de "Refrão:" = o rótulo de palavra renomeia a parte
@@ -103,7 +164,7 @@ export function parseSong(text) {
         cur.repeat = Math.max(cur.repeat, lab.repeat);
         continue;
       }
-      cur = { label: lab, lines: [], repeat: lab.repeat };
+      cur = { label: lab, lines: [], repeat: lab.repeat, enHalf };
       blocks.push(cur);
       continue;
     }
@@ -113,6 +174,7 @@ export function parseSong(text) {
     }
     if (t.startsWith('|')) {
       const en = t.slice(1).trim();
+      if (EN_MARK.test(en)) continue; // "| Santo pra sempre - Inglês" é título, não tradução
       if (cur && cur.lines.length) {
         const last = cur.lines[cur.lines.length - 1];
         last.en = last.en ? last.en + ' ' + en : en;
@@ -138,7 +200,7 @@ export function parseSong(text) {
       continue;
     }
     if (!cur) {
-      cur = { label: null, lines: [], repeat: 1 };
+      cur = { label: null, lines: [], repeat: 1, enHalf };
       blocks.push(cur);
     }
     cur.lines.push({ pt: lineText, en: '', chords: pendingChords });
@@ -146,6 +208,9 @@ export function parseSong(text) {
     if (rep > 1) cur.pendingRepeat = rep; // vale se for a última linha da estrofe
   }
   for (const b of blocks) if (b.pendingRepeat) b.repeat = Math.max(b.repeat, b.pendingRepeat);
+  const paired = pairBilingual(blocks).slice();
+  blocks.length = 0;
+  blocks.push(...paired);
 
   // Monta seções únicas + ordem (arranjo)
   const sections = [];
