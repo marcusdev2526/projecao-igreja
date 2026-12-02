@@ -2237,3 +2237,12 @@ img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141
 @keyframes arr { 0% { background: rgba(47, 179, 107, .35); } 100% { background: transparent; } }
 @keyframes arrok { from { transform: scale(0); } to { transform: scale(1); } }
 .af-row .st.ok { color: #4bd38a; font-weight: 700; }
+
+/* Lote */
+.item.block .b-play { border: 0; background: rgba(var(--accent-rgb), .25); color: #fff; border-radius: 6px; width: 24px; height: 22px; font-size: 10px; cursor: pointer; flex: none; }
+.item.block .b-play:hover { background: var(--accent); }
+.blk-go { margin-left: 10px; vertical-align: middle; }
+.slide.blk-card { display: flex; flex-direction: column; justify-content: center; }
+.slide.blk-card .pt { font-size: 15px; }
+.slide.thumb.live { box-shadow: 0 0 0 3px var(--accent) inset, 0 0 0 1px var(--accent); }
+.slide.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }

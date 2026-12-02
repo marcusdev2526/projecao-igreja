@@ -118,7 +118,9 @@ socket.on('state', (s) => {
     : s.total ? '<b>Próximo:</b> próximo item do culto' : '';
   document.querySelectorAll('.item').forEach((el) => el.classList.toggle('live', +el.dataset.id === s.itemId));
   // seleção acompanha o que está no ar (ex.: avançou pelo celular para o próximo louvor)
-  if (s.itemId && s.itemId !== prevItem && service?.items.some((i) => i.id === s.itemId)) selectItem(s.itemId, { keepScroll: false });
+  // apresentando um lote: continua mostrando o lote inteiro e marca o item no ar
+  if (selected?.block && selected.members.some((m) => m.id === s.itemId)) markLiveSlide();
+  else if (s.itemId && s.itemId !== prevItem && service?.items.some((i) => i.id === s.itemId)) selectItem(s.itemId, { keepScroll: false });
   else if (selected?.item && s.mode !== selected.mode && selected.item.kind === 'song') { if (selected.libPreview) previewSong(selected.item.song_id); else selectItem(selected.item.id); }
   else markLiveSlide();
 });
@@ -357,6 +359,7 @@ function blockRow(it) {
   const cur = live?.timing?.blockId === it.id;
   return `<div class="item block ${cur ? 'cur' : ''}" draggable="true" data-id="${it.id}" style="--bc:${BLOCK_COLORS[j.color] || BLOCK_COLORS.outro}">
     <span class="ck"></span><span class="b-dot"></span><span class="b-name">${esc(it.title)}</span>
+    <button class="b-play" data-act="playblk" title="Apresentar o lote: começa no primeiro item; → passa pelos próximos">▶</button>
     <button class="b-min" data-act="min" title="Tempo previsto (clique para mudar)">${j.minutes ? j.minutes + ' min' : 'sem tempo'}</button>
     <button class="b-save" data-act="savetpl" title="Guardar este bloco com os itens dele como bloco pronto (para repetir em outros cultos)">⤓</button>
     <button class="x" title="Remover bloco">×</button></div>`;
@@ -411,6 +414,7 @@ $('itemList').onclick = async (e) => {
     await api('/api/items/' + id, { method: 'PUT', body: { text: JSON.stringify(j), title: it.title } });
     return openService(service.id);
   }
+  if (e.target.closest('[data-act="playblk"]')) return playBlock(id);
   if (e.target.closest('[data-act="savetpl"]')) return saveBlockTpl(blockMembers(id), service.items.find((x) => x.id === id));
   if (e.target.classList.contains('x')) {
     await api('/api/items/' + id, { method: 'DELETE' });
@@ -422,7 +426,7 @@ $('itemList').onclick = async (e) => {
   if (e.ctrlKey || e.metaKey) { itemSel.has(id) ? itemSel.delete(id) : itemSel.add(id); itemAnchor = id; return paintItemSel(); }
   if (e.shiftKey && itemAnchor != null) { selRange(id); return paintItemSel(); }
   itemSel = new Set([id]); itemAnchor = id; paintItemSel();
-  if (row.classList.contains('block')) return;
+  if (row.classList.contains('block')) return showBlock(id);
   selectItem(id);
 };
 // ---------- Seleção de vários itens do culto ----------
@@ -566,6 +570,7 @@ $('itemSelBar').onclick = (e) => {
 })();
 $('itemList').ondblclick = (e) => {
   const row = e.target.closest('.item');
+  if (row?.classList.contains('block')) return playBlock(+row.dataset.id);
   if (row && !e.target.classList.contains('x')) cmd({ type: 'item', id: +row.dataset.id, index: 0 });
 };
 // arrastar para reordenar
@@ -656,6 +661,40 @@ function textSlides(item) {
   return String(item.text || '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean)
     .map((text, index) => ({ index, kind: 'text', name: item.title || 'Aviso', text, lines: text.split('\n').map((pt) => ({ pt, en: '' })) }));
 }
+// ---------- Lote (bloco): ver os itens dele no centro e apresentar em sequência ----------
+function playBlock(id) {
+  const first = blockMembers(id)[0];
+  if (!first) return toast('Esse lote ainda não tem itens');
+  cmd({ type: 'item', id: first, index: 0 });
+  showBlock(id);
+  toast('Apresentando o lote · use → para passar');
+}
+function showBlock(id) {
+  const blk = service?.items.find((i) => i.id === id);
+  if (!blk) return;
+  selected = { block: blk, members: blockMembers(id).map((x) => service.items.find((i) => i.id === x)).filter(Boolean) };
+  document.querySelectorAll('#itemList .item').forEach((el) => el.classList.toggle('sel', +el.dataset.id === id));
+  renderSlides();
+}
+$('selTitle').addEventListener('click', (e) => { if (e.target.closest('[data-blkplay]') && selected?.block) playBlock(selected.block.id); });
+function renderBlockSlides() {
+  const { block, members } = selected;
+  $('editSelBtn').hidden = true; $('addBibleBtn').hidden = true; $('prevAddBtn').hidden = true;
+  $('selTitle').innerHTML = `<span class="pv-tag">Lote</span>${esc(block.title || 'Lote')} <span class="pv-art">· ${members.length} ${members.length === 1 ? 'item' : 'itens'}</span> <button class="btn sm primary blk-go" data-blkplay="1">▶ Apresentar o lote</button>`;
+  const card = (it, i) => {
+    const j = jsonOf(it.text);
+    if (it.kind === 'media' && j.type !== 'audio') {
+      const name = decodeURIComponent(String(j.url || '').split('/media/')[1] || j.url || '');
+      return `<div class="slide thumb" data-iid="${it.id}">${thumbImg({ name, url: j.url, type: j.type })}<span class="num">${i + 1} · ${esc(it.title || '')}</span></div>`;
+    }
+    const ic = { song: '♪', text: '✎', deck: '▤', bible: '✝', seq: '▤', media: '♫', draw: '🎲' }[it.kind] || '•';
+    const name = it.kind === 'song' ? it.song_title : it.title || 'Item';
+    return `<div class="slide blk-card" data-iid="${it.id}"><div class="tag"><span>${ic} ${esc({ song: 'Louvor', text: 'Aviso', deck: 'Apresentação', bible: 'Bíblia', seq: 'Sequência', media: 'Áudio', draw: 'Sorteio' }[it.kind] || 'Item')}</span><span class="num">${i + 1}</span></div><div class="pt">${esc(name)}</div></div>`;
+  };
+  $('slideGrid').innerHTML = members.length ? members.map(card).join('') : '<div class="empty">Lote vazio: arraste itens para baixo dele na Projeção</div>';
+  fillThumbs($('slideGrid'));
+  markLiveSlide(true);
+}
 async function selectItem(id, { fresh = false } = {}) {
   const item = service?.items.find((i) => i.id === id);
   if (!item || item.kind === 'block') return;
@@ -696,6 +735,7 @@ function renderSlides() {
     return;
   }
   if (selected.bible) return renderBibleSlides();
+  if (selected.block) return renderBlockSlides();
   const it = selected.item;
   if (selected.draw) {
     // Sorteio do culto: 1) mostrar no telão  2) ▶ sortear (abertura com a logo, 3-2-1, roleta e ganhador)
@@ -731,6 +771,12 @@ function renderSlides() {
   markLiveSlide(true);
 }
 function markLiveSlide(scroll) {
+  if (selected?.block) {
+    document.querySelectorAll('#slideGrid .slide').forEach((el) => el.classList.toggle('live', +el.dataset.iid === live?.itemId));
+    const el = document.querySelector('#slideGrid .slide.live');
+    if (el && scroll !== false) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    return;
+  }
   const isLive = selected && live && (selected.bible
     ? live.kind === 'bible' && live.bible?.book === selected.bible.book && live.bible?.chapter === selected.bible.chapter
     : selected.libPreview ? live.kind === 'song' && live.songId === selected.item.song_id && !live.itemId
@@ -773,6 +819,12 @@ $('slideGrid').onclick = (e) => {
     if (d.dataset.draw === 'show') cmd({ type: 'item', id });
     if (d.dataset.draw === 'run') { if (live?.itemId !== id) cmd({ type: 'item', id }); setTimeout(() => cmd({ type: 'draw-run' }), live?.itemId === id ? 0 : 300); }
     if (d.dataset.draw === 'edit') document.dispatchEvent(new CustomEvent('draw-edit', { detail: selected.item }));
+    return;
+  }
+  if (selected?.block) {
+    if (e.target.closest('[data-blkplay]')) return playBlock(selected.block.id);
+    const c = e.target.closest('.slide[data-iid]');
+    if (c) cmd({ type: 'item', id: +c.dataset.iid, index: 0 });
     return;
   }
   const el = e.target.closest('.slide');
