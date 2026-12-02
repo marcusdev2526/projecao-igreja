@@ -13,7 +13,7 @@ export async function pdfToImages(file, onPage) {
     onPage?.(i, doc.numPages);
     const page = await doc.getPage(i);
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: 1920 / base.width });
+    const viewport = page.getViewport({ scale: Math.min(3840 / base.width, Math.sqrt(14e6 / (base.width * base.height)), 8) }); // qualidade máxima (até 4K; o iPhone não desenha canvas muito maior)
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);
@@ -21,7 +21,7 @@ export async function pdfToImages(file, onPage) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
-    out.push(await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9)));
+    out.push(await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.95)));
     page.cleanup();
   }
   return out;

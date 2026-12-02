@@ -59,7 +59,7 @@
     </div>
     <div class="sel-bar" id="itemSelBar" hidden><span><b id="itemSelN">0</b> selecionados</span><button class="btn sm danger" data-sb="del" title="Tirar do culto (Delete) · Ctrl+Z desfaz">Tirar</button><button class="btn sm" data-sb="tpl" title="Guardar estes itens como um bloco para repetir (ex.: Quarta-feira, Congresso)">Salvar bloco pronto</button><button class="sb-x" data-sb="x" title="Limpar seleção (Esc)">×</button></div>
     <div class="list" id="itemList" tabindex="-1"></div>
-    <div class="panel-f"><button class="btn sm" id="addBlockBtn" title="Separar o culto em partes (Abertura, Louvor, Palavra…) com tempo previsto">+ Bloco</button><button class="btn sm" id="addTextBtn" title="Aviso de texto. Dica: arraste os itens para mudar a ordem">+ Aviso</button></div>
+    <div class="panel-f"><button class="btn sm" id="addBlockBtn" title="Separar o culto em partes (Abertura, Louvor, Palavra…) com tempo previsto">+ Bloco</button><button class="btn sm primary" id="addFileBtn" title="Imagem, vídeo, PowerPoint, PDF ou letra de louvor — do computador ou do celular (QR). Entra direto na projeção">+ Arquivo</button><button class="btn sm" id="addTextBtn" title="Aviso de texto. Dica: arraste os itens para mudar a ordem">+ Aviso</button></div>
   </section>
 
   </aside>
@@ -124,7 +124,7 @@
     </div>
     <div class="panel-h">
       <h2 id="selTitle">Selecione um item do culto</h2>
-      <span class="keys-hint" title="→ ou Espaço: próximo · ←: voltar · 0: tira a letra e mostra o cartaz · P: projeção · L: louvores · B: Bíblia · C ou F: congelar · T: tela preta · W: sem letra · O: logo · K: play/pausa · Ctrl+Z: desfazer">Atalhos ⌨</span>
+      <span class="keys-hint" title="→ ou Espaço: próximo · ←: voltar · 0: telão sem letra · P: projeção · L: louvores · B: Bíblia · C ou F: congelar · T: tela preta · W: sem letra · O: logo · K: play/pausa · Ctrl+Z: desfazer">Atalhos ⌨</span>
       <div class="acts"><button class="btn sm" id="stripBtn" title="Trechos lado a lado numa faixa (como no Holyrics) ou em grade">▭ Lado a lado</button><button class="btn sm primary" id="prevAddBtn" hidden>+ Adicionar ao culto</button><button class="btn sm" id="addBibleBtn" hidden>+ Adicionar ao culto</button><button class="btn sm" id="editSelBtn" hidden>Editar letra</button></div>
     </div>
     <div class="slides" id="slideGrid"></div>
@@ -580,6 +580,32 @@
   </div>
 </dialog>
 
+<!-- Adicionar arquivos à projeção (computador ou celular) -->
+<dialog id="addFileDlg" class="modal af-dlg">
+  <div class="modal-h"><h2>Adicionar à projeção</h2><div class="acts"><span class="muted small" id="afSvc"></span><button class="btn sm" id="afClose">Fechar</button></div></div>
+  <div class="af-body">
+    <section class="af-main">
+      <div class="af-drop" id="afDrop">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <b>Arraste os arquivos aqui</b>
+        <span class="muted small">ou</span>
+        <button class="btn primary" id="afPick">Escolher arquivos</button>
+        <input type="file" id="afFile" multiple hidden>
+        <small class="muted">Imagem, vídeo, áudio, PowerPoint, PDF e letras de louvor (.txt, .docx, OpenLyrics, MUFL). Pode mandar vários juntos: entram na projeção na mesma ordem, na qualidade original.</small>
+      </div>
+      <label class="chk af-chk"><input type="checkbox" id="afDeck"> Várias imagens juntas viram <b>uma apresentação só</b> (passa com ← →)</label>
+      <div class="af-prog" id="afProg" hidden><span id="afStatus"></span><div class="af-bar"><i id="afBar"></i></div></div>
+      <div class="af-h" id="afListH" hidden><b>Chegou na projeção</b><span class="muted small">clique no nome para renomear</span></div>
+      <div class="af-list" id="afList"></div>
+    </section>
+    <aside class="af-qr">
+      <b>Pelo celular</b>
+      <img id="afQr" alt="QR code">
+      <p class="muted small">Leia com a câmera e mande da galeria, do WhatsApp ou dos arquivos. Chega <b>na qualidade original</b> e entra direto nesta projeção.</p>
+      <small class="muted" id="afUrl"></small>
+    </aside>
+  </div>
+</dialog>
 <dialog id="qrDlg" class="modal">
   <div class="modal-h"><h2>Receber do pregador</h2><div class="acts"><button class="btn sm" id="qrClose">Fechar</button></div></div>
   <div class="qr-body">

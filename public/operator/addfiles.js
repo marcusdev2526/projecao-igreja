@@ -1,0 +1,85 @@
+// "+ Arquivo" na Projeção: qualquer arquivo (imagem, vídeo, áudio, PowerPoint, PDF, letra de louvor),
+// do computador ou do celular (QR), vai direto para a projeção, na qualidade original. Depois dá para renomear.
+import { sendFiles } from '/shared/uploader.js';
+
+const KIND_IC = { song: '♪', media: '▶', deck: '▤', text: '✎', seq: '▤' };
+export function initAddFiles({ api, toast, esc, socket, getService, openService, askText }) {
+  const $ = (id) => document.getElementById(id);
+  let before = new Set(), errors = [];
+
+  $('addFileBtn').onclick = async () => {
+    const svc = getService();
+    if (!svc) return toast('Abra um culto primeiro');
+    before = new Set(svc.items.map((x) => x.id));
+    errors = [];
+    $('afList').innerHTML = '';
+    $('afListH').hidden = true;
+    $('afProg').hidden = true;
+    $('afSvc').textContent = 'Vai para: ' + svc.title;
+    $('addFileDlg').showModal();
+    try {
+      const r = await api('/api/qr?path=' + encodeURIComponent('/enviar.html?s=' + svc.id));
+      $('afQr').src = r.qr; $('afUrl').textContent = r.url;
+    } catch { $('afQr').removeAttribute('src'); }
+  };
+  $('afClose').onclick = () => $('addFileDlg').close();
+  $('afPick').onclick = () => $('afFile').click();
+  $('afFile').onchange = () => { const f = [...$('afFile').files]; $('afFile').value = ''; if (f.length) send(f); };
+  const dz = $('afDrop');
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); dz.classList.remove('over'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) send(f); });
+
+  async function send(files) {
+    const svc = getService();
+    if (!svc) return;
+    $('afProg').hidden = false;
+    const res = await sendFiles(files, {
+      serviceId: svc.id,
+      asDeck: $('afDeck').checked,
+      status: (t, p) => { $('afStatus').textContent = t; $('afBar').style.width = Math.round((p || 0) * 100) + '%'; },
+    });
+    errors.push(...res.filter((r) => !r.ok));
+    const okN = res.filter((r) => r.ok).length;
+    $('afStatus').textContent = errors.length ? `${okN} na projeção · ${errors.length} com erro` : `${okN} na projeção ✓`;
+    $('afBar').style.width = '100%';
+    await openService(svc.id);
+    paint();
+  }
+  // tudo que entrou na projeção desde que a janela abriu (inclusive o que veio do celular)
+  function paint() {
+    const svc = getService();
+    if (!svc || !$('addFileDlg').open) return;
+    const fresh = svc.items.filter((x) => !before.has(x.id) && x.kind !== 'block');
+    $('afListH').hidden = !fresh.length && !errors.length;
+    $('afList').innerHTML = fresh.map((it) => it.kind === 'song'
+      ? `<div class="af-row"><span class="ic">♪</span><input value="${esc(it.song_title || '')}" disabled title="Louvor: o nome vem da letra (Editar letra)"><span class="st">louvor</span></div>`
+      : `<div class="af-row" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><input value="${esc(it.title || '')}" maxlength="80" title="Clique para mudar o nome"><span class="st">${it.kind === 'deck' ? 'apresentação' : it.kind === 'media' ? 'mídia' : 'item'}</span></div>`).join('')
+      + errors.map((r) => `<div class="af-row err"><span class="ic">!</span><input value="${esc(r.name)}" disabled><span class="st" title="${esc(r.error || '')}">${esc((r.error || 'erro').slice(0, 60))}</span></div>`).join('');
+  }
+  $('afList').addEventListener('change', async (e) => {
+    const row = e.target.closest('.af-row[data-id]');
+    if (!row) return;
+    const svc = getService();
+    const it = svc.items.find((x) => x.id === +row.dataset.id);
+    const title = e.target.value.trim();
+    if (!it || !title) return;
+    await api('/api/items/' + it.id, { method: 'PUT', body: { title, text: it.text } });
+    await openService(svc.id);
+    toast('Nome trocado');
+  });
+  $('afList').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+  socket.on('service-changed', ({ id }) => { if ($('addFileDlg').open && getService()?.id === id) setTimeout(paint, 500); });
+
+  // renomear direto na lista da projeção (botão ✎ do item)
+  async function rename(id) {
+    const svc = getService();
+    const it = svc?.items.find((x) => x.id === id);
+    if (!it) return;
+    const v = await askText('Novo nome:', it.title || '');
+    if (v == null || !v.trim()) return;
+    await api('/api/items/' + id, { method: 'PUT', body: { title: v.trim().slice(0, 80), text: it.text } });
+    await openService(svc.id);
+  }
+  return { rename };
+}

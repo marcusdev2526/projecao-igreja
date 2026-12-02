@@ -15,6 +15,7 @@ import { askText } from '/operator/ask.js';
 import { initQr } from '/operator/qr.js';
 import { initWidgets } from '/operator/widgets-ui.js';
 import { initStudio } from '/operator/studio.js';
+import { initAddFiles } from '/operator/addfiles.js';
 import { initScreens } from '/operator/screens.js';
 
 const $ = (id) => document.getElementById(id);
@@ -357,7 +358,7 @@ function renderItems() {
         <div class="n">${MEDIA ? MEDIA.badge(it) : i + 1}</div>
         <div class="info"><div class="t">${esc(it.kind === 'song' ? it.song_title : it.title || 'Aviso')}</div>
         <div class="a">${MEDIA?.itemSub(it) ? esc(MEDIA.itemSub(it)) : it.kind === 'song' ? (MEDIA?.hasAudio(it) ? '<span class="badge pb">playback</span> ' : '') + esc(it.song_artist || '') + (it.has_en ? ' · ' + enBadge(it.has_en) : enPending.has(it.song_id) ? ' · <span class="badge auto pulse">traduzindo…</span>' : wantsEn() ? ' · <span class="badge no-en" data-song="' + it.song_id + '" title="' + (aiState.hasKey ? 'Não deu para traduzir — clique para abrir' : 'Cadastre a chave da IA em Configurações para traduzir sozinho') + '">sem inglês</span>' : '') : it.kind === 'bible' ? 'Bíblia' : 'Aviso / texto'}</div></div>
-        ${it.kind === 'song' ? '<button class="mini aud" data-act="aud" title="Playback (áudio junto com a letra)">' + (MEDIA ? MEDIA.icon('audio') : '♪') + '</button>' : ''}
+        ${it.kind === 'song' ? '<button class="mini aud" data-act="aud" title="Playback (áudio junto com a letra)">' + (MEDIA ? MEDIA.icon('audio') : '♪') + '</button>' : '<button class="mini ren" data-act="ren" title="Mudar o nome">✎</button>'}
         <button class="x" title="Remover do culto">×</button></div>`;
     }).join('')
     : '<div class="empty">Adicione louvores pelo botão ＋ da lista ao lado</div>';
@@ -376,6 +377,7 @@ $('itemList').onclick = async (e) => {
   const id = +row.dataset.id;
   if (e.target.dataset.song) return openEditor(+e.target.dataset.song);
   if (e.target.closest('[data-act="aud"]')) return MEDIA.openAudioFor(service.items.find((x) => x.id === id));
+  if (e.target.closest('[data-act="ren"]')) return ADDF.rename(id);
   if (e.target.closest('[data-act="min"]')) {
     const it = service.items.find((x) => x.id === id);
     const j = jsonOf(it.text);
@@ -1011,11 +1013,7 @@ document.addEventListener('keydown', (e) => {
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); cmd({ type: 'prev' }); }
   else if (k === 't' || e.key === '.') cmd({ type: 'black' });
   else if (k === 'o') cmd({ type: 'logo' });
-  else if (e.key === '0') {
-    // 0: tira a letra/apresentação e mostra o cartaz fixado (sem cartaz: a logo)
-    if (live?.base) cmd({ type: 'base-show', value: true });
-    else { cmd({ type: 'logo' }); toast('Nenhum cartaz fixado — mostrando a logo. Fixe um no botão Cartaz.'); }
-  }
+  else if (e.key === '0') cmd({ type: 'clear', value: true }); // 0: telão sem letra (fica só o fundo)
 });
 
 // Desfazer / refazer: Ctrl+Z e Ctrl+Y (ou Ctrl+Shift+Z). Dentro de campos de texto fica o desfazer normal do texto.
@@ -1893,6 +1891,7 @@ for (const id of ['search', 'mediaSearch', 'bvQ']) {
 }
 initQr({ api, cmd, toast, getService: () => service, openService });
 initWidgets({ cmd, toast, esc, socket, api, getService: () => service, openService });
+const ADDF = initAddFiles({ api, toast, esc, socket, getService: () => service, openService, askText });
 const STUDIO = initStudio({ api, cmd, toast, esc, getLive: () => live, loadThemes, openThemeEditor: (t) => openThemeEditor(t) });
 initScreens({ api, toast, esc, socket, getLive: () => live, openStudio: (t) => STUDIO.openStudio(t) });
 $('newDesignBtn').onclick = () => { $('themes').close(); STUDIO.openStudio(); };

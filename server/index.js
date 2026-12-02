@@ -1698,6 +1698,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   const baseName = (n) => fixName(n).replace(/\.(mp4|webm|mov|m4v|jpe?g|png|webp|gif|mp3|wav|m4a|aac|ogg|oga|opus|flac|pptx?|ppsx?|pps|odp|key|pdf)$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Arquivo';
   const tmpUpload = multer({ dest: tmpDir, limits: { fileSize: 200 * 1024 ** 3 } });
   const PRES_EXT = /\.(pptx?|ppsx?|pps|odp|key)$/i;
+  const SONG_EXT = /\.(txt|md|docx|xml|json|mufl|muf)$/i;
   function addToService(sid, item) {
     sid = +sid;
     if (!sid || !repo.getService(sid)) return null;
@@ -1809,6 +1810,20 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
           } finally {
             fs.rmSync(src, { force: true });
             fs.rmSync(out, { recursive: true, force: true });
+          }
+        } else if (SONG_EXT.test(orig)) {
+          // letra de música (.txt, .docx, OpenLyrics, MUFL, .json): vira louvor da biblioteca e entra na projeção
+          const buf = fs.readFileSync(f.path);
+          fs.rmSync(f.path, { force: true });
+          const sources = await fileToSources(orig, buf);
+          if (!sources.length) throw new Error('Não achei letra neste arquivo');
+          for (const src of sources) {
+            const p = parseSong(src);
+            const dup = repo.findDuplicate(p.title || '', p.artist || '');
+            const songId = dup ? dup.id : repo.createSong(src, {});
+            if (!dup) queueOfficial(songId);
+            const itemId = addToService(req.guestSid || req.body.service_id, { kind: 'song', song_id: songId });
+            results.push({ name: orig, ok: true, kind: 'song', songId, itemId, title: p.title || baseName(orig), existed: !!dup });
           }
         } else {
           fs.rmSync(f.path, { force: true });

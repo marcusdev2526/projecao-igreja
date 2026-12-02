@@ -92,8 +92,8 @@ $app = New-Object -ComObject PowerPoint.Application
 $had = $app.Presentations.Count
 $p = $app.Presentations.Open($in, -1, 0, 0)
 try {
-  $w = 1920
-  $h = [int](1920 * $p.PageSetup.SlideHeight / $p.PageSetup.SlideWidth)
+  $w = 3840
+  $h = [int](3840 * $p.PageSetup.SlideHeight / $p.PageSetup.SlideWidth)
   $p.Export($out, 'PNG', $w, $h)
 } catch {
   $p.SaveAs((Join-Path $out 'slides'), 18)
