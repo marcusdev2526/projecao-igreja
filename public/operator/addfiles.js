@@ -73,8 +73,8 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     const fresh = svc.items.filter((x) => !before.has(x.id) && x.kind !== 'block');
     $('afListH').hidden = !fresh.length && !errors.length;
     $('afList').innerHTML = fresh.map((it) => it.kind === 'song'
-      ? `<div class="af-row"><span class="ic">♪</span><input value="${esc(it.song_title || '')}" disabled title="Louvor: o nome vem da letra (Editar letra)"><span class="st">louvor</span></div>`
-      : `<div class="af-row" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><input value="${esc(it.title || '')}" maxlength="80" title="Clique para mudar o nome"><span class="st">${it.kind === 'deck' ? 'apresentação' : it.kind === 'media' ? 'mídia' : 'item'}</span></div>`).join('')
+      ? `<div class="af-row"><span class="ic">♪</span><input value="${esc(it.song_title || '')}" disabled title="Louvor: o nome vem da letra (Editar letra)"><span class="st ok">✓ enviado</span></div>`
+      : `<div class="af-row" data-id="${it.id}"><span class="ic">${KIND_IC[it.kind] || '•'}</span><input value="${esc(it.title || '')}" maxlength="80" title="Clique para mudar o nome"><span class="st ok">✓ enviado</span></div>`).join('')
       + errors.map((r) => `<div class="af-row err"><span class="ic">!</span><input value="${esc(r.name)}" disabled><span class="st" title="${esc(r.error || '')}">${esc((r.error || 'erro').slice(0, 60))}</span></div>`).join('');
   }
   $('afList').addEventListener('change', async (e) => {

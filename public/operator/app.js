@@ -16,6 +16,7 @@ import { initQr } from '/operator/qr.js';
 import { initWidgets } from '/operator/widgets-ui.js';
 import { initStudio } from '/operator/studio.js';
 import { initAddFiles } from '/operator/addfiles.js';
+import { thumbImg, fillThumbs } from '/shared/thumbs.js';
 import { initScreens } from '/operator/screens.js';
 
 const $ = (id) => document.getElementById(id);
@@ -316,8 +317,18 @@ async function loadServices(selectId) {
   $('serviceSel').innerHTML = list.map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${esc(s.title)} · ${s.date.split('-').reverse().join('/')}</option>`).join('');
   await openService(id);
 }
+// itens que acabaram de chegar (envio, celular, QR): ✓ verde por alguns segundos
+let arrived = new Set();
 async function openService(id) {
+  const prev = service?.id === id ? new Set(service.items.map((i) => i.id)) : null;
   service = await api('/api/services/' + id);
+  if (prev) {
+    const fresh = service.items.filter((i) => !prev.has(i.id) && i.kind !== 'block').map((i) => i.id);
+    if (fresh.length) {
+      fresh.forEach((x) => arrived.add(x));
+      setTimeout(() => { fresh.forEach((x) => arrived.delete(x)); document.querySelectorAll('#itemList .item.arrived').forEach((el) => { if (!arrived.has(+el.dataset.id)) el.classList.remove('arrived'); }); }, 9000);
+    }
+  }
   cmd({ type: 'service', id: service.id });
   renderItems();
   document.dispatchEvent(new CustomEvent('service-opened'));
@@ -355,12 +366,12 @@ function renderItems() {
   $('itemList').innerHTML = service.items.length
     ? service.items.map((it, i) => {
       if (it.kind === 'block') { bc = BLOCK_COLORS[jsonOf(it.text).color] || BLOCK_COLORS.outro; return blockRow(it); }
-      return `<div class="item ${bc ? 'in-block' : ''} ${selected?.item?.id === it.id ? 'sel' : ''} ${live?.itemId === it.id ? 'live' : ''}" draggable="true" data-id="${it.id}" style="${bc ? '--bc:' + bc : ''}">
+      return `<div class="item ${bc ? 'in-block' : ''} ${selected?.item?.id === it.id ? 'sel' : ''} ${live?.itemId === it.id ? 'live' : ''} ${arrived.has(it.id) ? 'arrived' : ''}" draggable="true" data-id="${it.id}" style="${bc ? '--bc:' + bc : ''}">
         <span class="ck"></span><div class="n">${MEDIA ? MEDIA.badge(it) : i + 1}</div>
         <div class="info"><div class="t">${esc(it.kind === 'song' ? it.song_title : it.title || 'Aviso')}</div>
         <div class="a">${MEDIA?.itemSub(it) ? esc(MEDIA.itemSub(it)) : it.kind === 'song' ? (MEDIA?.hasAudio(it) ? '<span class="badge pb">playback</span> ' : '') + esc(it.song_artist || '') + (it.has_en ? ' · ' + enBadge(it.has_en) : enPending.has(it.song_id) ? ' · <span class="badge auto pulse">traduzindo…</span>' : wantsEn() ? ' · <span class="badge no-en" data-song="' + it.song_id + '" title="' + (aiState.hasKey ? 'Não deu para traduzir — clique para abrir' : 'Cadastre a chave da IA em Configurações para traduzir sozinho') + '">sem inglês</span>' : '') : it.kind === 'bible' ? 'Bíblia' : 'Aviso / texto'}</div></div>
         ${it.kind === 'song' ? '<button class="mini aud" data-act="aud" title="Playback (áudio junto com a letra)">' + (MEDIA ? MEDIA.icon('audio') : '♪') + '</button>' : '<button class="mini ren" data-act="ren" title="Mudar o nome">✎</button>'}
-        <button class="x" title="Remover do culto">×</button></div>`;
+        <span class="arr-ok" title="Enviado ✓">✓</span><button class="x" title="Remover do culto">×</button></div>`;
     }).join('')
     : '<div class="empty">Adicione louvores pelo botão ＋ da lista ao lado</div>';
   const n = service.items.filter((i) => i.kind !== 'block').length;
@@ -1588,11 +1599,10 @@ async function uploadMedia(files) {
 async function renderMediaLib() {
   await loadMedia();
   $('mlGrid').innerHTML = mediaList.length
-    ? mediaList.map((m) => `<div class="ml-item">${m.type === 'video'
-        ? `<video class="th" src="${esc(m.url)}#t=1" muted preload="metadata"></video>`
-        : `<div class="th" style="background-image:url('${esc(m.url)}')"></div>`}
+    ? mediaList.map((m) => `<div class="ml-item">${thumbImg(m, 'class="th"')}
         <div class="meta"><span title="${esc(m.name)}"><span class="badge">${m.type === 'video' ? 'Vídeo' : 'Imagem'}</span> ${esc(m.name)}</span><button class="btn sm danger" data-del="${esc(m.name)}">Excluir</button></div></div>`).join('')
     : '<div class="empty">Nenhuma mídia ainda. Envie vídeos ou imagens para usar como fundo e logos.</div>';
+  fillThumbs($('mlGrid'));
 }
 $('mediaBtn').onclick = async () => { await renderMediaLib(); $('mediaLib').showModal(); };
 $('mlClose').onclick = () => $('mediaLib').close();

@@ -1,5 +1,6 @@
 // Abas Mídia, Apresentações e Avisos · player de vídeo/áudio · arrastar arquivos · QR do pregador
 import { sendFiles, pdfToImages } from '/shared/uploader.js';
+import { thumbImg, fillThumbs } from '/shared/thumbs.js';
 import { askText } from '/operator/ask.js';
 
 const ICONS = {
@@ -64,8 +65,13 @@ export function initMedia(ctx) {
   }
 
   // ---------- Biblioteca de mídia ----------
+  let mediaKey = '';
   async function loadMedia() {
-    media = await api('/api/media');
+    const next = await api('/api/media');
+    const key = JSON.stringify(next.map((m) => [m.name, m.mtime, m.title, m.cut, !!m.thumb]));
+    media = next;
+    if (key === mediaKey && $('mediaList').children.length) return; // nada mudou: não refaz a lista
+    mediaKey = key;
     renderMedia();
   }
   let sidePick = [];
@@ -114,7 +120,7 @@ export function initMedia(ctx) {
     $('mediaList').classList.toggle('picking', sideSel);
     const rowHTML = (m) => { const k = sidePick.indexOf(m.name); return `<div class="mrow ${k >= 0 ? 'picked' : ''}" draggable="${!sideSel}" data-n="${esc(m.name)}" title="${sideSel ? 'Clique para marcar' : 'Arraste para o telão ou para o culto'}">
           ${sideSel ? `<span class="pick-n">${k >= 0 ? k + 1 : ''}</span>` : ''}
-          <div class="mth t-${m.type}">${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted preload="metadata"></video>` : m.type === 'image' ? `<img src="${esc(m.url)}" loading="lazy" alt="">` : icon('audio')}${kindBadge(m.type, ' on-th')}</div>
+          <div class="mth t-${m.type}">${m.type === 'audio' ? icon('audio') : thumbImg(m)}${kindBadge(m.type, ' on-th')}</div>
           <div class="info"><div class="t" title="${esc(pretty(m))}">${esc(pretty(m))}</div><div class="a"><i class="tdot t-${m.type}"></i>${m.type === 'audio' ? 'Playback' : TYPE_LABEL[m.type]} · ${size(m.size)} · ${when(m.mtime)}</div></div>
           ${sideSel ? '' : `<div class="macts"><button class="mini" data-act="show" title="Mostrar agora no telão">${icon('play')}</button>
           ${m.type !== 'audio' ? `<button class="mini" data-act="poster" title="Usar como cartaz">${icon('pin')}</button>` : ''}
@@ -127,6 +133,7 @@ export function initMedia(ctx) {
     else if (filt.group && !filter) html = CATS.map(([t, name]) => { const g = list.filter((m) => m.type === t); return g.length ? `<div class="mcat"><i class="tdot t-${t}"></i>${name}<span>${g.length}</span></div>` + g.map(rowHTML).join('') : ''; }).join('');
     else html = list.map(rowHTML).join('');
     $('mediaList').innerHTML = html;
+    fillThumbs($('mediaList'));
     const n = sidePick.length;
     $('mediaBulk').hidden = !sideSel;
     $('mbkCount').textContent = n ? `${n} selecionado${n > 1 ? 's' : ''} · na ordem que você clicou` : 'Clique nos arquivos na ordem em que vão passar';
@@ -494,7 +501,9 @@ export function initMedia(ctx) {
   async function renderSelected(item) {
     const j = jsonOf(item.text);
     if (item.kind === 'seq') {
-      $('slideGrid').innerHTML = (j.items || []).map((m, i) => `<div class="slide thumb" data-i="${i}">${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted preload="metadata"></video><span class="mb-play">${icon('play')}</span>` : `<img src="${esc(m.url)}" loading="lazy" alt="">`}<span class="num">${i + 1}${m.type === 'video' ? ' · vídeo' : ''}</span></div>`).join('') || '<div class="empty">Sequência vazia</div>';
+      const asM = (x) => { const name = decodeURIComponent(String(x.url || '').split('/media/')[1] || x.url || ''); return { name, url: x.url, type: x.type, thumb: media.find((mm) => mm.url === x.url)?.thumb }; };
+      $('slideGrid').innerHTML = (j.items || []).map((m, i) => `<div class="slide thumb" data-i="${i}">${thumbImg(asM(m))}${m.type === 'video' ? `<span class="mb-play">${icon('play')}</span>` : ''}<span class="num">${i + 1}${m.type === 'video' ? ' · vídeo' : ''}</span></div>`).join('') || '<div class="empty">Sequência vazia</div>';
+      fillThumbs($('slideGrid'));
       return;
     }
     if (item.kind === 'deck') {
@@ -601,9 +610,10 @@ export function initMedia(ctx) {
     $('mbGrid').innerHTML = list.length
       ? list.map((m) => { const k = picked.indexOf(m.name); return `<div class="mb-card ${mbSel === m.name && !selMode ? 'on' : ''} ${k >= 0 ? 'picked' : ''} ${selMode ? 'sel-mode' : ''}" draggable="true" data-n="${esc(m.name)}">
           <span class="mb-check" title="Selecionar">${k >= 0 ? k + 1 : ''}</span>
-          <div class="mb-th">${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted preload="metadata"></video><span class="mb-play">${icon('play')}</span>` : m.type === 'image' ? `<img src="${esc(m.url)}" loading="lazy" alt="">` : `<div class="mb-aud">${icon('audio')}</div>`}<span class="mb-type">${TYPE_LABEL[m.type]}</span></div>
+          <div class="mb-th">${m.type === 'video' ? `${thumbImg(m)}<span class="mb-play">${icon('play')}</span>` : m.type === 'image' ? thumbImg(m) : `<div class="mb-aud">${icon('audio')}</div>`}<span class="mb-type">${TYPE_LABEL[m.type]}</span></div>
           <div class="mb-t">${esc(pretty(m))}</div><div class="mb-a">${size(m.size)} · ${when(m.mtime)}</div></div>`; }).join('')
       : '<div class="empty">Nada por aqui. Arraste arquivos ou clique em “+ Enviar”.</div>';
+    fillThumbs($('mbGrid'));
     renderSide();
   }
   function renderSide() {
@@ -845,7 +855,7 @@ export function initMedia(ctx) {
       ? posters.map((m) => {
         const fixed = base?.url === m.url;
         return `<div class="pst ${fixed ? 'fixed' : ''}" draggable="true" data-n="${esc(m.name)}" title="Clique: fixar e mostrar no telão">
-          <div class="pst-th">${m.type === 'video' ? `<video src="${esc(m.url)}#t=1" muted preload="metadata"></video><span class="pst-motion">motion</span>` : `<img src="${esc(m.url)}" loading="lazy" alt="">`}${fixed ? '<span class="pst-fix">FIXO</span>' : ''}</div>
+          <div class="pst-th">${thumbImg(m)}${m.type === 'video' ? '<span class="pst-motion">motion</span>' : ''}${fixed ? '<span class="pst-fix">FIXO</span>' : ''}</div>
           <div class="pst-t">${esc(pretty(m))}</div>
           <div class="pst-acts"><button data-pa="pin" title="Fixar sem mostrar agora">Fixar</button><button data-pa="del" title="Tirar dos cartazes (o arquivo continua na Mídia)">✕</button></div></div>`;
       }).join('')

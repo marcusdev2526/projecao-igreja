@@ -116,6 +116,10 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   app.use(express.json({ limit: '20mb' }));
   app.use(express.static(path.join(ROOT, 'public')));
   app.use('/media', express.static(mediaDir, { maxAge: '1h' }));
+  // miniaturas pequenas das mídias (feitas uma vez pelo painel e guardadas): listas leves no painel e no celular
+  const thumbDir = path.join(dataDir, 'miniaturas');
+  fs.mkdirSync(thumbDir, { recursive: true });
+  app.use('/thumbs', express.static(thumbDir, { maxAge: '7d' }));
   const decks = makeDecks(path.join(dataDir, 'decks'));
   const tmpDir = path.join(dataDir, 'tmp');
   fs.mkdirSync(tmpDir, { recursive: true });
@@ -1646,7 +1650,9 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       .map((f) => {
         const st = fs.statSync(path.join(mediaDir, f));
         const cut = cuts[f];
-        return { name: f, title: titles[f] || '', cut: cut ? { a: +cut.a || 0, b: +cut.b || 0 } : null, url: '/media/' + encodeURIComponent(f), type: MEDIA_EXT[f.split('.').pop().toLowerCase()], size: st.size, mtime: st.mtimeMs };
+        const type = MEDIA_EXT[f.split('.').pop().toLowerCase()];
+        const th = type !== 'audio' && fs.existsSync(path.join(thumbDir, f + '.jpg')) ? '/thumbs/' + encodeURIComponent(f + '.jpg') + '?v=' + Math.round(st.mtimeMs) : '';
+        return { name: f, title: titles[f] || '', cut: cut ? { a: +cut.a || 0, b: +cut.b || 0 } : null, url: '/media/' + encodeURIComponent(f), type, size: st.size, mtime: st.mtimeMs, thumb: th };
       })
       .sort((a, b) => b.mtime - a.mtime); // mais novos primeiro
   };
@@ -1676,6 +1682,14 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     ok(res);
   }));
   app.get('/api/media', (req, res) => ok(res, listMedia()));
+  const thumbUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 400 * 1024, files: 1 } });
+  app.post('/api/media/:name/thumb', thumbUpload.single('thumb'), wrap((req, res) => {
+    const name = path.basename(req.params.name);
+    if (!fs.existsSync(path.join(mediaDir, name)) || !req.file) throw new Error('Arquivo não encontrado');
+    if (req.file.buffer[0] !== 0xff || req.file.buffer[1] !== 0xd8) throw new Error('Miniatura inválida');
+    fs.writeFileSync(path.join(thumbDir, name + '.jpg'), req.file.buffer);
+    ok(res, { thumb: '/thumbs/' + encodeURIComponent(name + '.jpg') });
+  }));
   app.post('/api/media', mediaUpload.array('files', 50), wrap((req, res) => {
     if (!req.files?.length) throw new Error('Formato não aceito. Use imagem (jpg, png, webp), vídeo (mp4, webm, mov) ou áudio (mp3, wav, m4a)');
     ok(res, { files: req.files.map((f) => '/media/' + encodeURIComponent(f.filename)) });

@@ -2225,3 +2225,15 @@ body.isel #itemList .item.msel .ck { background: var(--accent); border-color: va
 body.isel #itemList .item.msel .ck::after { content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 body.isel #itemList .item { cursor: pointer; }
 body.isel #itemList .item .x, body.isel #itemList .item .mini { display: none; }
+
+/* miniatura ainda sendo feita */
+img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141b29 70%) 0 0 / 300% 100%; animation: thw 1.2s linear infinite; }
+@keyframes thw { to { background-position: -150% 0; } }
+.mth img, .pst-th img, .mb-th img, .ml-item img.th { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* acabou de chegar na projeção */
+#itemList .item.arrived { animation: arr 1.6s ease-out; }
+#itemList .item .arr-ok { display: none; }
+#itemList .item.arrived .arr-ok { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2fb36b; color: #fff; font-size: 12px; font-weight: 800; flex: none; animation: arrok .35s ease-out; }
+@keyframes arr { 0% { background: rgba(47, 179, 107, .35); } 100% { background: transparent; } }
+@keyframes arrok { from { transform: scale(0); } to { transform: scale(1); } }
+.af-row .st.ok { color: #4bd38a; font-weight: 700; }

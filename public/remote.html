@@ -719,7 +719,7 @@
   // (fotos de celular têm 12 MP e cada vídeo abre um tocador: muitos juntos derrubam o Safari do iPhone)
   const TH = new Map();
   const thKey = (m) => 'th:' + m.url + ':' + (m.mtime || 0);
-  const thumbOf = (m) => { if (TH.has(thKey(m))) return TH.get(thKey(m)); try { const v = localStorage.getItem('rc_' + thKey(m)); if (v) { TH.set(thKey(m), v); return v; } } catch {} return null; };
+  const thumbOf = (m) => { if (m.thumb) return m.thumb; if (TH.has(thKey(m))) return TH.get(thKey(m)); try { const v = localStorage.getItem('rc_' + thKey(m)); if (v) { TH.set(thKey(m), v); return v; } } catch {} return null; };
   const thQueue = []; let thBusy = false;
   function thumbQ(m) { if (!thQueue.some((x) => x.url === m.url)) thQueue.push(m); thRun(); }
   async function thRun() {

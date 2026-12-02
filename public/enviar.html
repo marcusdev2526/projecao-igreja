@@ -87,6 +87,7 @@
     if (!bad.length) {
       $('form').hidden = true;
       $('done').hidden = false;
+      $('doneTxt').innerHTML = files.map((f) => `<span style="display:block">✓ ${f.name.replace(/</g, '&lt;')}</span>`).join('') + '<span style="display:block;margin-top:8px">Já está na projeção. O operador vai projetar na hora certa.</span>';
       $('bar').style.width = '0';
     } else {
       $('msg').textContent = 'Erro em ' + bad[0].name + ': ' + bad[0].error;
