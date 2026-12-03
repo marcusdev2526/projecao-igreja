@@ -854,7 +854,7 @@ export function initMedia(ctx) {
   // ---------- Arrastar para o telão (ou para o monitor "Preparado" quando congelado) ----------
   const DT = 'application/x-projecao';
   document.addEventListener('dragstart', (e) => {
-    const r = e.target.closest?.('#posterList .pst, #mediaList .mrow, #mbGrid .mb-card, #deckList .mrow, #avList .mrow, #songList .song, #bsList .bs-hit, #itemList .item:not(.block)');
+    const r = e.target.closest?.('#posterList .pst, #mediaList .mrow, #mbGrid .mb-card, #deckList .mrow, #avList .mrow, #songList .song, #bsList .bs-hit, #itemList .item:not(.block), #slideGrid .slide[data-iid]');
     if (!r) return;
     let payload;
     const multi = r.matches('.song.msel') ? [...document.querySelectorAll('#songList .song.msel')].map((x) => +x.dataset.id) : [];
@@ -862,6 +862,7 @@ export function initMedia(ctx) {
     else if (r.matches('.song')) payload = { kind: 'song', id: +r.dataset.id };
     else if (r.matches('.bs-hit')) payload = { kind: 'bible', book: +r.dataset.b, chapter: +r.dataset.c, verse: +r.dataset.v };
     else if (r.matches('.item')) payload = { kind: 'item', id: +r.dataset.id };
+    else if (r.dataset.iid) payload = { kind: 'item', id: +r.dataset.iid };
     else if (r.dataset.deck) {
       const d = deckEntries.find((x) => x.deckId === r.dataset.deck);
       payload = { kind: 'deck', id: r.dataset.deck, title: d?.title || '', count: d?.count };

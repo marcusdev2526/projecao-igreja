@@ -18,7 +18,11 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     if (window.projApp?.openExternal) window.projApp.openExternal(u); else window.open(u, '_blank');
   };
 
-  $('addFileBtn').onclick = async () => {
+  let toLote = null; // { loteId, loteName }: arquivos vão para dentro deste lote
+  async function open(opts = {}) {
+    toLote = opts.loteId ? opts : null;
+    $('addFileDlg').querySelector('h2').textContent = toLote ? `Adicionar ao lote “${toLote.loteName || 'Lote'}”` : 'Adicionar à projeção';
+    $('afLote').closest('label').hidden = !!toLote;
     const svc = getService();
     if (!svc) return toast('Abra um culto primeiro');
     before = new Set(svc.items.map((x) => x.id));
@@ -34,7 +38,8 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
       const r = await api('/api/qr?path=' + encodeURIComponent('/enviar.html?s=' + svc.id));
       $('afQr').src = r.qr; $('afUrl').textContent = r.url; shareUrl = r.url;
     } catch { $('afQr').removeAttribute('src'); }
-  };
+  }
+  $('addFileBtn').onclick = () => open();
   $('afClose').onclick = () => $('addFileDlg').close();
   $('afPick').onclick = () => $('afFile').click();
   $('afFile').onchange = () => { const f = [...$('afFile').files]; $('afFile').value = ''; if (f.length) send(f); };
@@ -47,13 +52,7 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     const svc = getService();
     if (!svc) return;
     $('afProg').hidden = false;
-    // lote: um bloco na projeção; tudo que vier depois (daqui e do celular) fica dentro dele
-    if ($('afLote').checked && !loteMade) {
-      const title = $('afLoteName').value.trim() || 'Lote de arquivos';
-      await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'block', title, text: JSON.stringify({ color: 'outro' }) } });
-      loteMade = true;
-      before.add(-1);
-    }
+    const had = new Set(svc.items.map((x) => x.id));
     const res = await sendFiles(files, {
       serviceId: svc.id,
       asDeck: $('afDeck').checked,
@@ -64,6 +63,19 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     $('afStatus').textContent = errors.length ? `${okN} na projeção · ${errors.length} com erro` : `${okN} na projeção ✓`;
     $('afBar').style.width = '100%';
     await openService(svc.id);
+    // o que entrou agora (o servidor já pôs no topo da projeção)
+    const fresh = getService().items.filter((x) => !had.has(x.id) && x.kind !== 'block').map((x) => x.id);
+    if (fresh.length && toLote) await window.__addToLote(toLote.loteId, fresh);
+    else if (fresh.length && $('afLote').checked) {
+      if (!loteMade) {
+        const title = $('afLoteName').value.trim() || 'Lote de arquivos';
+        loteMade = (await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'block', title, text: JSON.stringify({ color: 'outro', lote: true, ids: [] }) } })).id;
+        await openService(svc.id);
+        const ids = getService().items.map((x) => x.id).filter((x) => x !== loteMade && !fresh.includes(x));
+        await api(`/api/services/${svc.id}/reorder`, { method: 'POST', body: { ids: [loteMade, ...ids] } });
+      }
+      await window.__addToLote(loteMade, fresh);
+    }
     paint();
   }
   // tudo que entrou na projeção desde que a janela abriu (inclusive o que veio do celular)
@@ -101,5 +113,5 @@ export function initAddFiles({ api, toast, esc, socket, getService, openService,
     await api('/api/items/' + id, { method: 'PUT', body: { title: v.trim().slice(0, 80), text: it.text } });
     await openService(svc.id);
   }
-  return { rename };
+  return { rename, open };
 }

@@ -2231,10 +2231,10 @@ img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141
 @keyframes thw { to { background-position: -150% 0; } }
 .mth img, .pst-th img, .mb-th img, .ml-item img.th { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* acabou de chegar na projeção */
-#itemList .item.arrived { animation: arr 1.6s ease-out; }
+#itemList .item.arrived { animation: arr 2s ease-in-out 5; } /* pisca devagar ~10 s */
 #itemList .item .arr-ok { display: none; }
 #itemList .item.arrived .arr-ok { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #2fb36b; color: #fff; font-size: 12px; font-weight: 800; flex: none; animation: arrok .35s ease-out; }
-@keyframes arr { 0% { background: rgba(47, 179, 107, .35); } 100% { background: transparent; } }
+@keyframes arr { 0%, 100% { background: transparent; box-shadow: none; } 50% { background: rgba(47, 179, 107, .22); box-shadow: 0 0 0 1px rgba(47, 179, 107, .6) inset; } }
 @keyframes arrok { from { transform: scale(0); } to { transform: scale(1); } }
 .af-row .st.ok { color: #4bd38a; font-weight: 700; }
 

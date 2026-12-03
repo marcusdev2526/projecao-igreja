@@ -278,9 +278,16 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   }
   // bloco (Abertura, Louvor…) em que o item atual está
   function blockOf(svc, itemId) {
-    let blk = null;
+    let blk = null, lote = null;
     for (const it of svc.items) {
-      if (it.kind === 'block') blk = it;
+      if (it.kind === 'block') {
+        blk = it;
+        lote = null;
+        try { const j = JSON.parse(it.text || '{}'); if (j.lote) lote = new Set(j.ids || []); } catch {}
+        continue;
+      }
+      // lote: só os itens que são dele; o primeiro que não é termina o lote
+      if (lote && !lote.has(it.id)) { blk = null; lote = null; }
       if (it.id === itemId) return blk;
     }
     return null;
@@ -1765,6 +1772,14 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   const tmpUpload = multer({ dest: tmpDir, limits: { fileSize: 200 * 1024 ** 3 } });
   const PRES_EXT = /\.(pptx?|ppsx?|pps|odp|key)$/i;
   const SONG_EXT = /\.(txt|md|docx|xml|json|mufl|muf)$/i;
+  // o que chega pelo celular / + Arquivo fica no TOPO da projeção (o mais recente em cima), fora de qualquer lote
+  function toTop(sid, ids) {
+    sid = +sid;
+    ids = ids.filter(Boolean);
+    if (!sid || !ids.length || !repo.getService(sid)) return;
+    const all = repo.getService(sid).items.map((i) => i.id);
+    trackService(sid, 'adicionar item', () => repo.reorderItems(sid, [...ids, ...all.filter((x) => !ids.includes(x))]));
+  }
   // quiet: vários arquivos de uma vez avisam a tela UMA vez no fim (antes era um recarregamento por arquivo)
   function addToService(sid, item, quiet) {
     sid = +sid;
@@ -1809,8 +1824,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const files = (req.files || []).filter((f) => /\.(png|jpe?g|webp)$/i.test(fixName(f.originalname)));
     files.forEach((f) => { const ext = path.extname(fixName(f.originalname)).toLowerCase(); fs.renameSync(f.path, f.path + ext); f.path += ext; });
     const d = decks.create({ title: req.body.title, author: req.body.author, images: files.map((f) => f.path), auto: req.body.auto, loop: req.body.loop === '1' || req.body.loop === 'true' });
-    const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d));
-    if (itemId) inboxAdd('decks', d.id);
+    const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d), true);
+    if (itemId) { inboxAdd('decks', d.id); toTop(req.guestSid || req.body.service_id, [itemId]); io.emit('service-changed', { id: +(req.guestSid || req.body.service_id) }); }
     io.emit('library');
     ok(res, { deck: d, itemId });
   }));
@@ -1819,8 +1834,8 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
     const names = (req.body.names || []).map((n) => path.join(mediaDir, path.basename(decodeURIComponent(n))));
     const ok2 = names.filter((f) => fs.existsSync(f));
     const d = decks.create({ title: req.body.title || 'Avisos', images: ok2, auto: req.body.auto ?? 8, loop: req.body.loop ?? true, move: false });
-    const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d));
-    if (itemId) inboxAdd('decks', d.id);
+    const itemId = addToService(req.guestSid || req.body.service_id, deckItem(d), true);
+    if (itemId) { inboxAdd('decks', d.id); toTop(req.guestSid || req.body.service_id, [itemId]); io.emit('service-changed', { id: +(req.guestSid || req.body.service_id) }); }
     io.emit('library');
     ok(res, { deck: d, itemId });
   }));
@@ -1855,6 +1870,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       }
     }
     io.emit('library');
+    toTop(req.body.service_id, results.map((r) => r.itemId));
     if (results.some((r) => r.itemId)) io.emit('service-changed', { id: +req.body.service_id });
     ok(res, { results });
   }));
@@ -1907,6 +1923,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
         results.push({ name: orig, ok: false, error: e.message });
       }
     }
+    toTop(req.guestSid || req.body.service_id, results.map((r) => r.itemId));
     if (results.some((r) => r.itemId)) io.emit('service-changed', { id: +(req.guestSid || req.body.service_id) });
     io.emit('library');
     ok(res, { results });

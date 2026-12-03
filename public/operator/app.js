@@ -328,7 +328,7 @@ async function openService(id) {
     const fresh = service.items.filter((i) => !prev.has(i.id) && i.kind !== 'block').map((i) => i.id);
     if (fresh.length) {
       fresh.forEach((x) => arrived.add(x));
-      setTimeout(() => { fresh.forEach((x) => arrived.delete(x)); document.querySelectorAll('#itemList .item.arrived').forEach((el) => { if (!arrived.has(+el.dataset.id)) el.classList.remove('arrived'); }); }, 9000);
+      setTimeout(() => { fresh.forEach((x) => arrived.delete(x)); document.querySelectorAll('#itemList .item.arrived').forEach((el) => { if (!arrived.has(+el.dataset.id)) el.classList.remove('arrived'); }); }, 10000);
     }
   }
   cmd({ type: 'service', id: service.id });
@@ -365,10 +365,11 @@ function blockRow(it) {
     <button class="x" title="Remover bloco">×</button></div>`;
 }
 function renderItems() {
-  let bc = '';
+  let bc = '', loteIds = null;
   $('itemList').innerHTML = service.items.length
     ? service.items.map((it, i) => {
-      if (it.kind === 'block') { bc = BLOCK_COLORS[jsonOf(it.text).color] || BLOCK_COLORS.outro; return blockRow(it); }
+      if (it.kind === 'block') { const j = jsonOf(it.text); bc = BLOCK_COLORS[j.color] || BLOCK_COLORS.outro; loteIds = j.lote ? new Set(j.ids || []) : null; return blockRow(it); }
+      if (loteIds && !loteIds.has(it.id)) { bc = ''; loteIds = null; } // fim do lote
       return `<div class="item ${bc ? 'in-block' : ''} ${selected?.item?.id === it.id ? 'sel' : ''} ${live?.itemId === it.id ? 'live' : ''} ${arrived.has(it.id) ? 'arrived' : ''}" draggable="true" data-id="${it.id}" style="${bc ? '--bc:' + bc : ''}">
         <span class="ck"></span><div class="n">${MEDIA ? MEDIA.badge(it) : i + 1}</div>
         <div class="info"><div class="t">${esc(it.kind === 'song' ? it.song_title : it.title || 'Aviso')}</div>
@@ -486,15 +487,14 @@ async function groupLote() {
   if (!sel.length) return toast('Marque os itens do lote');
   const name = await askText('Nome do lote (ex.: Conferência de Missões, Fotos do retiro):', '');
   if (name == null) return;
-  const r = await api(`/api/services/${service.id}/items`, { method: 'POST', body: { kind: 'block', title: name.trim() || 'Lote', text: JSON.stringify({ color: 'outro' }) } });
+  const r = await api(`/api/services/${service.id}/items`, { method: 'POST', body: { kind: 'block', title: name.trim() || 'Lote', text: JSON.stringify({ color: 'outro', lote: true, ids: sel }) } });
   const orig = service.items.map((i) => i.id);
   const set = new Set(sel);
   const first = orig.findIndex((id) => set.has(id));
   const before = orig.slice(0, first).filter((id) => !set.has(id));
   const after = orig.slice(first).filter((id) => !set.has(id));
-  // o que vem depois do lote entraria nele (bloco vai até o próximo bloco): então o lote vai para o fim
-  const inPlace = !after.length || service.items.find((i) => i.id === after[0])?.kind === 'block';
-  const ids = inPlace ? [...before, r.id, ...sel, ...after] : [...before, ...after, r.id, ...sel];
+  const inPlace = true; // o lote guarda quais itens são dele: o que vem depois não entra
+  const ids = [...before, r.id, ...sel, ...after];
   await api(`/api/services/${service.id}/reorder`, { method: 'POST', body: { ids } });
   itemSel.clear();
   await openService(service.id);
@@ -503,16 +503,43 @@ async function groupLote() {
 }
 const orderedSel = () => service.items.filter((i) => itemSel.has(i.id)).map((i) => i.id);
 // itens que pertencem a um bloco: do bloco até o próximo bloco
+// Bloco comum: tudo até o próximo bloco. Lote: só os itens que são dele (o que chega depois não entra sozinho)
 function blockMembers(blockId) {
   const out = [];
-  let on = false;
+  let on = false, lote = null;
   for (const it of service.items) {
-    if (it.id === blockId) { on = true; continue; }
-    if (on && it.kind === 'block') break;
-    if (on) out.push(it.id);
+    if (it.id === blockId) { on = true; const j = jsonOf(it.text); if (j.lote) lote = new Set(j.ids || []); continue; }
+    if (!on) continue;
+    if (it.kind === 'block' || (lote && !lote.has(it.id))) break;
+    out.push(it.id);
   }
   return out;
 }
+const isLote = (it) => it?.kind === 'block' && !!jsonOf(it.text).lote;
+// depois de arrastar: cada lote guarda só os itens que continuam logo abaixo dele
+async function syncLotes() {
+  for (const b of service.items.filter(isLote)) {
+    const j = jsonOf(b.text);
+    const mem = blockMembers(b.id);
+    if (mem.join() !== (j.ids || []).join()) { j.ids = mem; await api('/api/items/' + b.id, { method: 'PUT', body: { title: b.title, text: JSON.stringify(j) } }); }
+  }
+}
+// põe itens dentro de um lote (logo depois dos que já são dele)
+async function addToLote(blockId, newIds) {
+  service = await api('/api/services/' + service.id);
+  const b = service.items.find((i) => i.id === blockId);
+  if (!b) return;
+  const j = jsonOf(b.text);
+  const mem = blockMembers(blockId);
+  const ids = service.items.map((i) => i.id).filter((x) => !newIds.includes(x));
+  const after = mem.length ? mem[mem.length - 1] : blockId;
+  ids.splice(ids.indexOf(after) + 1, 0, ...newIds);
+  j.lote = true; j.ids = [...mem, ...newIds];
+  await api('/api/items/' + blockId, { method: 'PUT', body: { title: b.title, text: JSON.stringify(j) } });
+  await api(`/api/services/${service.id}/reorder`, { method: 'POST', body: { ids } });
+  await openService(service.id);
+}
+window.__addToLote = addToLote;
 async function removeSelected() {
   const ids = orderedSel();
   if (!ids.length) return;
@@ -615,14 +642,23 @@ $('itemList').addEventListener('drop', async (e) => {
     toast(newIds.length > 1 ? `${newIds.length} louvores adicionados ao culto` : 'Adicionado ao culto');
     id = newIds;
   } else e.preventDefault();
-  // arrastou um item que faz parte da seleção: move todos os selecionados juntos
-  const group = Array.isArray(id) ? id : itemSel.size > 1 && itemSel.has(id) ? orderedSel() : [id];
+  // arrastou um item que faz parte da seleção: move todos os selecionados juntos; arrastou um lote: vai inteiro
+  const dragged = !Array.isArray(id) && service.items.find((i) => i.id === id);
+  const group = Array.isArray(id) ? id : dragged?.kind === 'block' ? [id, ...blockMembers(id)] : itemSel.size > 1 && itemSel.has(id) ? orderedSel() : [id];
   if (target && group.includes(+target.dataset.id)) { dragId = null; return; }
+  let tid = target ? +target.dataset.id : null;
+  // soltou no meio de um lote (e não é dele): entra antes do lote, para não quebrar o lote
+  if (tid != null) {
+    const lote = service.items.filter(isLote).find((b) => blockMembers(b.id).includes(tid));
+    if (lote && !group.some((g) => blockMembers(lote.id).includes(g))) tid = lote.id;
+  }
   const ids = service.items.map((i) => i.id).filter((i) => !group.includes(i));
-  const at = target ? ids.indexOf(+target.dataset.id) : ids.length;
+  const at = tid != null ? ids.indexOf(tid) : ids.length;
   ids.splice(at < 0 ? ids.length : at, 0, ...group);
   await api(`/api/services/${service.id}/reorder`, { method: 'POST', body: { ids } });
   dragId = null;
+  await openService(service.id);
+  await syncLotes();
   openService(service.id);
 });
 function itemFromPayload(p) {
@@ -691,20 +727,23 @@ function showBlock(id) {
   document.querySelectorAll('#itemList .item').forEach((el) => el.classList.toggle('sel', +el.dataset.id === id));
   renderSlides();
 }
-$('selTitle').addEventListener('click', (e) => { if (e.target.closest('[data-blkplay]') && selected?.block) playBlock(selected.block.id); });
+$('selTitle').addEventListener('click', (e) => {
+  if (e.target.closest('[data-blkplay]') && selected?.block) playBlock(selected.block.id);
+  if (e.target.closest('[data-blkadd]') && selected?.block) ADDF.open({ loteId: selected.block.id, loteName: selected.block.title });
+});
 function renderBlockSlides() {
   const { block, members } = selected;
   $('editSelBtn').hidden = true; $('addBibleBtn').hidden = true; $('prevAddBtn').hidden = true;
-  $('selTitle').innerHTML = `<span class="pv-tag">Lote</span>${esc(block.title || 'Lote')} <span class="pv-art">· ${members.length} ${members.length === 1 ? 'item' : 'itens'}</span> <button class="btn sm primary blk-go" data-blkplay="1">▶ Apresentar o lote</button>`;
+  $('selTitle').innerHTML = `<span class="pv-tag">Lote</span>${esc(block.title || 'Lote')} <span class="pv-art">· ${members.length} ${members.length === 1 ? 'item' : 'itens'}</span> <button class="btn sm primary blk-go" data-blkplay="1">▶ Apresentar o lote</button> <button class="btn sm blk-go" data-blkadd="1">＋ Adicionar ao lote</button>`;
   const card = (it, i) => {
     const j = jsonOf(it.text);
     if (it.kind === 'media' && j.type !== 'audio') {
       const name = decodeURIComponent(String(j.url || '').split('/media/')[1] || j.url || '');
-      return `<div class="slide thumb" data-iid="${it.id}">${thumbImg({ name, url: j.url, type: j.type })}<span class="num">${i + 1} · ${esc(it.title || '')}</span></div>`;
+      return `<div class="slide thumb" draggable="true" data-iid="${it.id}">${thumbImg({ name, url: j.url, type: j.type })}<span class="num">${i + 1} · ${esc(it.title || '')}</span></div>`;
     }
     const ic = { song: '♪', text: '✎', deck: '▤', bible: '✝', seq: '▤', media: '♫', draw: '🎲' }[it.kind] || '•';
     const name = it.kind === 'song' ? it.song_title : it.title || 'Item';
-    return `<div class="slide blk-card" data-iid="${it.id}"><div class="tag"><span>${ic} ${esc({ song: 'Louvor', text: 'Aviso', deck: 'Apresentação', bible: 'Bíblia', seq: 'Sequência', media: 'Áudio', draw: 'Sorteio' }[it.kind] || 'Item')}</span><span class="num">${i + 1}</span></div><div class="pt">${esc(name)}</div></div>`;
+    return `<div class="slide blk-card" draggable="true" data-iid="${it.id}"><div class="tag"><span>${ic} ${esc({ song: 'Louvor', text: 'Aviso', deck: 'Apresentação', bible: 'Bíblia', seq: 'Sequência', media: 'Áudio', draw: 'Sorteio' }[it.kind] || 'Item')}</span><span class="num">${i + 1}</span></div><div class="pt">${esc(name)}</div></div>`;
   };
   $('slideGrid').innerHTML = members.length ? members.map(card).join('') : '<div class="empty">Lote vazio: arraste itens para baixo dele na Projeção</div>';
   fillThumbs($('slideGrid'));
