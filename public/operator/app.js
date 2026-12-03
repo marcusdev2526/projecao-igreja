@@ -713,6 +713,7 @@ function textSlides(item) {
     .map((text, index) => ({ index, kind: 'text', name: item.title || 'Aviso', text, lines: text.split('\n').map((pt) => ({ pt, en: '' })) }));
 }
 // ---------- Lote (bloco): ver os itens dele no centro e apresentar em sequência ----------
+document.addEventListener('play-lote', (e) => playBlock(+e.detail));
 function playBlock(id) {
   const first = blockMembers(id)[0];
   if (!first) return toast('Esse lote ainda não tem itens');
