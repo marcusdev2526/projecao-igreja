@@ -68,6 +68,9 @@ export function openDb(file) {
       updated_at TEXT DEFAULT (datetime('now','localtime'))
     );
   `);
+  // quando o item entrou na projeção (para mostrar "hoje 21:25" na lista)
+  const cols = db.prepare('PRAGMA table_info(service_item)').all().map((c) => c.name);
+  if (!cols.includes('added_at')) db.exec('ALTER TABLE service_item ADD COLUMN added_at TEXT');
   return db;
 }
 
@@ -165,7 +168,7 @@ export function makeRepo(db) {
     addItem(serviceId, item) {
       const pos = (q('SELECT MAX(position) AS m FROM service_item WHERE service_id = ?').get(serviceId).m ?? -1) + 1;
       return Number(
-        q('INSERT INTO service_item (service_id, position, kind, song_id, text, title) VALUES (?,?,?,?,?,?)').run(
+        q("INSERT INTO service_item (service_id, position, kind, song_id, text, title, added_at) VALUES (?,?,?,?,?,?,datetime('now','localtime'))").run(
           serviceId, pos, item.kind, item.song_id ?? null, item.text || '', item.title || ''
         ).lastInsertRowid
       );
@@ -173,13 +176,13 @@ export function makeRepo(db) {
     updateItem: (id, item) => q('UPDATE service_item SET text = ?, title = ? WHERE id = ?').run(item.text || '', item.title || '', id),
     deleteItem: (id) => q('DELETE FROM service_item WHERE id = ?').run(id),
     // Desfazer (Ctrl+Z): foto dos itens do culto e restauração com os mesmos ids
-    snapshotItems: (serviceId) => q('SELECT id, position, kind, song_id, text, title FROM service_item WHERE service_id = ? ORDER BY position').all(serviceId),
+    snapshotItems: (serviceId) => q('SELECT id, position, kind, song_id, text, title, added_at FROM service_item WHERE service_id = ? ORDER BY position').all(serviceId),
     restoreItems(serviceId, rows) {
       db.exec('BEGIN');
       try {
         q('DELETE FROM service_item WHERE service_id = ?').run(serviceId);
-        const ins = q('INSERT OR REPLACE INTO service_item (id, service_id, position, kind, song_id, text, title) VALUES (?,?,?,?,?,?,?)');
-        rows.forEach((r) => { if (r.song_id == null || q('SELECT 1 FROM song WHERE id = ?').get(r.song_id)) ins.run(r.id, serviceId, r.position, r.kind, r.song_id ?? null, r.text || '', r.title || ''); });
+        const ins = q('INSERT OR REPLACE INTO service_item (id, service_id, position, kind, song_id, text, title, added_at) VALUES (?,?,?,?,?,?,?,?)');
+        rows.forEach((r) => { if (r.song_id == null || q('SELECT 1 FROM song WHERE id = ?').get(r.song_id)) ins.run(r.id, serviceId, r.position, r.kind, r.song_id ?? null, r.text || '', r.title || '', r.added_at ?? null); });
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); throw e; }
     },

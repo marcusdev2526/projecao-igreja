@@ -2255,3 +2255,5 @@ img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141
 .mb-check { border-radius: 6px; }
 #deckSelBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tdot.t-deck { background: var(--k-deck); }
+
+#itemList .item .a .added { color: var(--accent2); font-weight: 600; }
