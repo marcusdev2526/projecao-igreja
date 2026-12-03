@@ -2246,3 +2246,11 @@ img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141
 .slide.blk-card .pt { font-size: 15px; }
 .slide.thumb.live { box-shadow: 0 0 0 3px var(--accent) inset, 0 0 0 1px var(--accent); }
 .slide.thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* caixinhas nas listas da direita */
+.media-bulk .sb-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.media-bulk .sb-all input { accent-color: var(--accent); width: 16px; height: 16px; }
+#deckList.picking .mini { display: none; }
+#deckList.picking .mrow { cursor: pointer; }
+.mb-check { border-radius: 6px; }
+#deckSelBtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }

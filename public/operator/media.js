@@ -136,13 +136,21 @@ export function initMedia(ctx) {
     fillThumbs($('mediaList'));
     const n = sidePick.length;
     $('mediaBulk').hidden = !sideSel;
-    $('mbkCount').textContent = n ? `${n} selecionado${n > 1 ? 's' : ''} · na ordem que você clicou` : 'Clique nos arquivos na ordem em que vão passar';
+    $('mbkCount').textContent = n ? `${n} selecionado${n > 1 ? 's' : ''}` : 'Marque os arquivos';
     $('mediaBulk').querySelectorAll('[data-bk]').forEach((b) => (b.disabled = !n && b.dataset.bk !== 'all'));
     $('mediaSelBtn').classList.toggle('on', sideSel);
-    $('mediaSelBtn').lastChild.textContent = sideSel ? 'Concluir' : 'Em lote';
+    $('mediaSelBtn').lastChild.textContent = sideSel ? 'Concluir' : 'Selecionar';
+    const vis = sideSel ? sideVisible() : [];
+    $('mbkAll').checked = !!vis.length && vis.every((m) => sidePick.includes(m.name));
+    $('mbkAll').indeterminate = !$('mbkAll').checked && sidePick.length > 0;
   }
   const sideVisible = () => { const q = $('mediaSearch').value.trim().toLowerCase(); const l = applyFilt(media.filter((m) => (!filter || m.type === filter) && (!q || m.name.toLowerCase().includes(q) || pretty(m).toLowerCase().includes(q)))); return filt.group && !filter ? ['video', 'image', 'audio'].flatMap((t) => l.filter((m) => m.type === t)) : l; };
   $('mediaSelBtn').onclick = () => { sideSel = !sideSel; if (!sideSel) sidePick = []; renderMedia(); };
+  $('mbkAll').onchange = () => {
+    if ($('mbkAll').checked) sideVisible().forEach((m) => { if (!sidePick.includes(m.name)) sidePick.push(m.name); });
+    else sidePick = [];
+    renderMedia();
+  };
   $('mediaBulk').onclick = async (e) => {
     const b = e.target.closest('[data-bk]')?.dataset.bk;
     if (!b) return;
@@ -219,9 +227,47 @@ export function initMedia(ctx) {
   };
 
   // ---------- Apresentações e carrosséis ----------
+  let deckSel = null; // Set quando está marcando
+  function paintDeckSel() {
+    const on = !!deckSel;
+    $('deckBulk').hidden = !on;
+    $('deckSelBtn').classList.toggle('on', on);
+    $('deckSelBtn').textContent = on ? '✓ Concluir' : '☑ Selecionar';
+    if (!on) return;
+    const pres = decks.filter((d) => !d.auto);
+    $('deckCount').textContent = deckSel.size ? `${deckSel.size} selecionada${deckSel.size > 1 ? 's' : ''}` : 'Marque as apresentações';
+    $('deckAll').checked = pres.length > 0 && pres.every((d) => deckSel.has(d.id));
+    $('deckAll').indeterminate = !$('deckAll').checked && deckSel.size > 0;
+    $('deckBulk').querySelectorAll('[data-db="add"],[data-db="del"]').forEach((b) => (b.disabled = !deckSel.size));
+  }
+  $('deckSelBtn').onclick = () => { deckSel = deckSel ? null : new Set(); loadDecks(); };
+  $('deckAll').onchange = () => { deckSel = new Set($('deckAll').checked ? decks.filter((d) => !d.auto).map((d) => d.id) : []); loadDecks(); };
+  $('deckBulk').onclick = async (e) => {
+    const a = e.target.closest('[data-db]')?.dataset.db;
+    if (!a) return;
+    if (a === 'x') { deckSel = null; return loadDecks(); }
+    const sel = decks.filter((d) => deckSel.has(d.id));
+    if (!sel.length) return;
+    if (a === 'del') {
+      if (!confirm(`Excluir ${sel.length} apresentação(ões)? Isso não dá para desfazer.`)) return;
+      for (const d of sel) await api('/api/decks/' + d.id, { method: 'DELETE' });
+      toast(sel.length + ' apresentação(ões) excluída(s)');
+    }
+    if (a === 'add') {
+      const svc = getService();
+      if (!svc) return toast('Abra um culto primeiro');
+      for (const d of sel) await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'deck', title: d.title + (d.author ? ' · ' + d.author : ''), text: JSON.stringify({ deck: d.id, count: d.count }) } });
+      await openService(svc.id);
+      toast(sel.length + ' no culto');
+    }
+    deckSel = null;
+    loadDecks();
+  };
   async function loadDecks() {
     decks = await api('/api/decks');
-    const row = (d) => `<div class="mrow" draggable="true" data-id="${d.id}" title="Arraste para o telão">
+    if (deckSel) for (const id of [...deckSel]) if (!decks.some((d) => d.id === id)) deckSel.delete(id);
+    const row = (d) => `<div class="mrow ${deckSel?.has(d.id) ? 'picked' : ''}" draggable="${!deckSel}" data-id="${d.id}" title="${deckSel ? 'Clique para marcar' : 'Arraste para o telão'}">
+        ${deckSel ? `<span class="pick-n">${deckSel.has(d.id) ? '✓' : ''}</span>` : ''}
         <div class="mth wide"><img src="${esc(d.thumb)}" loading="lazy" alt=""></div>
         <div class="info"><div class="t">${esc(d.title)}</div><div class="a">${d.author ? esc(d.author) + ' · ' : ''}${d.count} slide${d.count > 1 ? 's' : ''}${d.auto ? ` · ${d.auto} s${d.loop ? ' · repete' : ''}` : ''}</div></div>
         <button class="mini" data-act="show" title="Apresentar agora">${icon('play')}</button>
@@ -232,6 +278,8 @@ export function initMedia(ctx) {
     const cars = decks.filter((d) => d.auto);
     $('deckList').innerHTML = pres.length ? pres.map(row).join('') : '<div class="empty">Arraste um PowerPoint ou PDF para cá, ou use “Receber do pregador”.</div>';
     $('avList').innerHTML = cars.length ? '<div class="sub-h">Carrosséis salvos</div>' + cars.map(row).join('') : '';
+    $('deckList').classList.toggle('picking', !!deckSel);
+    paintDeckSel();
     renderAvSvc();
   }
   // avisos que já estão no culto aberto (texto e carrossel): projetar, editar, tirar
@@ -263,6 +311,7 @@ export function initMedia(ctx) {
   $('avPosterBtn').onclick = () => document.querySelector('#srcTabs [data-src="cartazes"]')?.click();
   async function deckAction(e) {
     const row = e.target.closest('.mrow');
+    if (deckSel && row && e.currentTarget === $('deckList')) { const id = row.dataset.id; deckSel.has(id) ? deckSel.delete(id) : deckSel.add(id); return loadDecks(); }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!row || !act) return;
     const d = decks.find((x) => x.id === row.dataset.id);
