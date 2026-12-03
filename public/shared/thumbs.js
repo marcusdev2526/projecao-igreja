@@ -21,7 +21,7 @@ export function fillThumbs(root, { save = true } = {}) {
     if (made.has(name)) { el.src = made.get(name); el.removeAttribute('data-th'); el.classList.remove('th-wait'); return; }
     if (failed.has(name)) return;
     const L = lanes[el.dataset.t === 'image' ? 'image' : 'video'];
-    if (!L.jobs.some((j) => j.name === name)) L.jobs.push({ name, url: el.dataset.u, type: el.dataset.t, save });
+    if (!L.jobs.some((j) => j.name === name)) L.jobs.push({ name, url: el.dataset.u, type: el.dataset.t, save: save && !el.dataset.nosave });
   });
   run(lanes.image); run(lanes.image); run(lanes.video);
 }

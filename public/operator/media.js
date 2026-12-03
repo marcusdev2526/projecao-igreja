@@ -29,7 +29,7 @@ const fmt = (t) => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 
 const size = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB');
 const pretty = (m) => m.title || m.name.replace(/-[a-z0-9]{6,}\.\w+$/, '').replace(/\.\w+$/, '').replace(/-/g, ' ');
 const when = (t) => { const d = new Date(t); const today = new Date().toDateString() === d.toDateString(); return today ? 'hoje ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR'); };
-const TYPE_LABEL = { video: 'Vídeo', image: 'Imagem', audio: 'Áudio' };
+const TYPE_LABEL = { video: 'Vídeo', image: 'Imagem', audio: 'Áudio', deck: 'PDF / slides' };
 
 export function initMedia(ctx) {
   const { api, cmd, toast, esc, socket, getService, openService, getLive, selectItem } = ctx;
@@ -66,9 +66,13 @@ export function initMedia(ctx) {
 
   // ---------- Biblioteca de mídia ----------
   let mediaKey = '';
+  // PDF e apresentações aparecem na Mídia também (tudo num lugar só)
+  let deckEntries = [];
+  const allMedia = () => media.concat(deckEntries);
   async function loadMedia() {
-    const next = await api('/api/media');
-    const key = JSON.stringify(next.map((m) => [m.name, m.mtime, m.title, m.cut, !!m.thumb]));
+    const [next, dks] = await Promise.all([api('/api/media'), api('/api/decks').catch(() => [])]);
+    deckEntries = dks.filter((d) => !d.auto).map((d) => ({ name: 'deck:' + d.id, deckId: d.id, type: 'deck', title: d.title + (d.author ? ' · ' + d.author : ''), url: d.thumb, size: 0, mtime: Date.parse(d.created) || 0, count: d.count }));
+    const key = JSON.stringify(next.map((m) => [m.name, m.mtime, m.title, m.cut, !!m.thumb]).concat(deckEntries.map((d) => [d.name, d.title, d.count])));
     media = next;
     if (key === mediaKey && $('mediaList').children.length) return; // nada mudou: não refaz a lista
     mediaKey = key;
@@ -114,11 +118,18 @@ export function initMedia(ctx) {
   document.addEventListener('click', () => { if ($('mediaFiltPop')) $('mediaFiltPop').hidden = true; });
   function renderMedia() {
     const q = $('mediaSearch').value.trim().toLowerCase();
-    const list = applyFilt(media.filter((m) => (!filter || m.type === filter) && (!q || m.name.toLowerCase().includes(q) || pretty(m).toLowerCase().includes(q))));
+    const list = applyFilt(allMedia().filter((m) => (!filter || m.type === filter) && (!q || m.name.toLowerCase().includes(q) || pretty(m).toLowerCase().includes(q))));
     syncFiltUI();
-    $('mediaFiltCount').textContent = `${list.length} de ${media.length} arquivos`;
+    $('mediaFiltCount').textContent = `${list.length} de ${allMedia().length} arquivos`;
     $('mediaList').classList.toggle('picking', sideSel);
-    const rowHTML = (m) => { const k = sidePick.indexOf(m.name); return `<div class="mrow ${k >= 0 ? 'picked' : ''}" draggable="${!sideSel}" data-n="${esc(m.name)}" title="${sideSel ? 'Clique para marcar' : 'Arraste para o telão ou para o culto'}">
+    const deckRow = (m) => { const k = sidePick.indexOf(m.name); return `<div class="mrow ${k >= 0 ? 'picked' : ''}" draggable="${!sideSel}" data-n="${esc(m.name)}" data-deck="${esc(m.deckId)}" title="${sideSel ? 'Clique para marcar' : 'PDF / apresentação'}">
+          ${sideSel ? `<span class="pick-n">${k >= 0 ? k + 1 : ''}</span>` : ''}
+          <div class="mth t-deck">${thumbImg({ name: m.name, url: m.url, type: 'image' }, 'data-nosave="1"')}${kindBadge('deck', ' on-th')}</div>
+          <div class="info"><div class="t" title="${esc(m.title)}">${esc(m.title)}</div><div class="a"><i class="tdot t-deck"></i>PDF / slides · ${m.count} slide${m.count > 1 ? 's' : ''} · ${when(m.mtime)}</div></div>
+          ${sideSel ? '' : `<div class="macts"><button class="mini" data-act="show" title="Apresentar agora">${icon('play')}</button>
+          <button class="mini" data-act="add" title="Adicionar ao culto">${icon('plus')}</button>
+          <button class="mini danger" data-act="del" title="Excluir">${icon('trash')}</button></div>`}</div>`; };
+    const rowHTML = (m) => { if (m.type === 'deck') return deckRow(m); const k = sidePick.indexOf(m.name); return `<div class="mrow ${k >= 0 ? 'picked' : ''}" draggable="${!sideSel}" data-n="${esc(m.name)}" title="${sideSel ? 'Clique para marcar' : 'Arraste para o telão ou para o culto'}">
           ${sideSel ? `<span class="pick-n">${k >= 0 ? k + 1 : ''}</span>` : ''}
           <div class="mth t-${m.type}">${m.type === 'audio' ? icon('audio') : thumbImg(m)}${kindBadge(m.type, ' on-th')}</div>
           <div class="info"><div class="t" title="${esc(pretty(m))}">${esc(pretty(m))}</div><div class="a"><i class="tdot t-${m.type}"></i>${m.type === 'audio' ? 'Playback' : TYPE_LABEL[m.type]} · ${size(m.size)} · ${when(m.mtime)}</div></div>
@@ -127,9 +138,9 @@ export function initMedia(ctx) {
           ${m.type !== 'image' ? `<button class="mini ${m.cut ? 'on' : ''}" data-act="cut" title="${m.cut ? 'Cortado: ' + fmtT(m.cut.a) + ' a ' + (m.cut.b ? fmtT(m.cut.b) : 'fim') + ' · clique para mudar' : 'Cortar (começo e fim)'}">${icon('cut')}</button>` : ''}
           <button class="mini" data-act="add" title="Adicionar ao culto">${icon('plus')}</button>
           <button class="mini danger" data-act="del" title="Excluir">${icon('trash')}</button></div>`}</div>`; };
-    const CATS = [['video', 'Vídeos'], ['image', 'Imagens'], ['audio', 'Playbacks']];
+    const CATS = [['video', 'Vídeos'], ['image', 'Imagens'], ['audio', 'Playbacks'], ['deck', 'PDF e apresentações']];
     let html = '';
-    if (!list.length) html = `<div class="empty">${media.length ? 'Nada encontrado' : 'Arraste vídeos, imagens ou músicas para cá'}</div>`;
+    if (!list.length) html = `<div class="empty">${allMedia().length ? 'Nada encontrado' : 'Arraste vídeos, imagens, músicas ou PDF para cá'}</div>`;
     else if (filt.group && !filter) html = CATS.map(([t, name]) => { const g = list.filter((m) => m.type === t); return g.length ? `<div class="mcat"><i class="tdot t-${t}"></i>${name}<span>${g.length}</span></div>` + g.map(rowHTML).join('') : ''; }).join('');
     else html = list.map(rowHTML).join('');
     $('mediaList').innerHTML = html;
@@ -144,7 +155,7 @@ export function initMedia(ctx) {
     $('mbkAll').checked = !!vis.length && vis.every((m) => sidePick.includes(m.name));
     $('mbkAll').indeterminate = !$('mbkAll').checked && sidePick.length > 0;
   }
-  const sideVisible = () => { const q = $('mediaSearch').value.trim().toLowerCase(); const l = applyFilt(media.filter((m) => (!filter || m.type === filter) && (!q || m.name.toLowerCase().includes(q) || pretty(m).toLowerCase().includes(q)))); return filt.group && !filter ? ['video', 'image', 'audio'].flatMap((t) => l.filter((m) => m.type === t)) : l; };
+  const sideVisible = () => { const q = $('mediaSearch').value.trim().toLowerCase(); const l = applyFilt(allMedia().filter((m) => (!filter || m.type === filter) && (!q || m.name.toLowerCase().includes(q) || pretty(m).toLowerCase().includes(q)))); return filt.group && !filter ? ['video', 'image', 'audio', 'deck'].flatMap((t) => l.filter((m) => m.type === t)) : l; };
   $('mediaSelBtn').onclick = () => { sideSel = !sideSel; if (!sideSel) sidePick = []; renderMedia(); };
   $('mbkAll').onchange = () => {
     if ($('mbkAll').checked) sideVisible().forEach((m) => { if (!sidePick.includes(m.name)) sidePick.push(m.name); });
@@ -156,11 +167,13 @@ export function initMedia(ctx) {
     if (!b) return;
     if (b === 'all') { sideVisible().forEach((m) => { if (!sidePick.includes(m.name)) sidePick.push(m.name); }); return renderMedia(); }
     if (b === 'none') { sidePick = []; return renderMedia(); }
-    const sel = sidePick.map((n) => media.find((m) => m.name === n)).filter(Boolean);
+    const sel = sidePick.map((n) => allMedia().find((m) => m.name === n)).filter(Boolean);
+    const deckItemOf = (m) => ({ kind: 'deck', title: m.title, text: JSON.stringify({ deck: m.deckId, count: m.count }) });
     if (!sel.length) return;
     if (b === 'del') {
       if (!confirm(`Excluir ${sel.length} arquivo(s)? (Dá para desfazer com Ctrl+Z.)`)) return;
-      for (const m of sel) await api('/api/media/' + encodeURIComponent(m.name), { method: 'DELETE' });
+      for (const m of sel) await api(m.type === 'deck' ? '/api/decks/' + m.deckId : '/api/media/' + encodeURIComponent(m.name), { method: 'DELETE' });
+      if (sel.some((m) => m.type === 'deck')) loadDecks();
       toast(sel.length + ' arquivo(s) excluído(s)');
       sidePick = [];
       return loadMedia();
@@ -168,7 +181,7 @@ export function initMedia(ctx) {
     const svc = getService();
     if (!svc) return toast('Abra um culto primeiro');
     if (b === 'seq' || b === 'seqlive') {
-      const items = sel.filter((m) => m.type !== 'audio').map((m) => ({ url: m.url, type: m.type, name: pretty(m) }));
+      const items = sel.filter((m) => m.type === 'image' || m.type === 'video').map((m) => ({ url: m.url, type: m.type, name: pretty(m) }));
       if (!items.length) return toast('Para sequência, escolha imagens ou vídeos');
       const def = items.length === 1 ? items[0].name : 'Sequência · ' + items.length + ' itens';
       const title = await askText('Nome da sequência:', def);
@@ -182,6 +195,7 @@ export function initMedia(ctx) {
     if (b === 'each') {
       for (const m of sel) {
         const title = pretty(m);
+        if (m.type === 'deck') { await api(`/api/services/${svc.id}/items`, { method: 'POST', body: deckItemOf(m) }); continue; }
         await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'media', title, text: JSON.stringify({ type: m.type, url: m.url, name: title, after: m.type === 'video' ? 'tema' : 'stop' }) } });
       }
       await openService(svc.id);
@@ -208,8 +222,21 @@ export function initMedia(ctx) {
     }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!row || !act) return;
-    const m = media.find((x) => x.name === row.dataset.n);
+    const m = allMedia().find((x) => x.name === row.dataset.n);
+    if (!m) return;
     const title = pretty(m);
+    if (m.type === 'deck') {
+      if (act === 'show') cmd({ type: 'deck', id: m.deckId });
+      if (act === 'add') {
+        const svc = getService();
+        if (!svc) return toast('Abra um culto primeiro');
+        await api(`/api/services/${svc.id}/items`, { method: 'POST', body: { kind: 'deck', title: m.title, text: JSON.stringify({ deck: m.deckId, count: m.count }) } });
+        await openService(svc.id);
+        toast('Adicionado ao culto');
+      }
+      if (act === 'del' && confirm(`Excluir "${m.title}"?`)) { await api('/api/decks/' + m.deckId, { method: 'DELETE' }); loadMedia(); loadDecks(); }
+      return;
+    }
     if (act === 'show') cmd({ type: 'media', url: m.url, mtype: m.type, name: title });
     if (act === 'cut') return openCut(m);
     if (act === 'poster') { await api('/api/posters', { method: 'POST', body: { names: [m.name] } }); toast('Adicionado aos Cartazes'); }
@@ -345,7 +372,7 @@ export function initMedia(ctx) {
 
   // ---------- Enviar arquivos (botões, arrastar e soltar) ----------
   const ACCEPT = {
-    media: 'video/*,image/*,audio/*,.mp3,.m4a,.wav,.opus,.ogg',
+    media: 'video/*,image/*,audio/*,.mp3,.m4a,.wav,.opus,.ogg,.pdf,.pptx,.ppt,.ppsx,.pps,.odp,.key',
     deck: '.pptx,.ppt,.ppsx,.pps,.pdf,image/*',
     audio: 'audio/*,.mp3,.m4a,.wav,.aac,.ogg',
     poster: 'image/*,video/*,.pdf',
@@ -835,7 +862,10 @@ export function initMedia(ctx) {
     else if (r.matches('.song')) payload = { kind: 'song', id: +r.dataset.id };
     else if (r.matches('.bs-hit')) payload = { kind: 'bible', book: +r.dataset.b, chapter: +r.dataset.c, verse: +r.dataset.v };
     else if (r.matches('.item')) payload = { kind: 'item', id: +r.dataset.id };
-    else if (r.dataset.n) {
+    else if (r.dataset.deck) {
+      const d = deckEntries.find((x) => x.deckId === r.dataset.deck);
+      payload = { kind: 'deck', id: r.dataset.deck, title: d?.title || '', count: d?.count };
+    } else if (r.dataset.n) {
       const m = media.find((x) => x.name === r.dataset.n) || posters.find((x) => x.name === r.dataset.n);
       if (!m) return;
       payload = { kind: 'media', url: m.url, mtype: m.type, name: pretty(m) };

@@ -195,7 +195,7 @@
 
     <div id="mediaPane" class="pane" hidden>
       <div class="panel-h"><h2>Mídia</h2><div class="acts"><button class="btn sm" id="mediaSelBtn" title="Marcar vários arquivos e criar sequência ou adicionar ao culto"><svg viewBox="0 0 24 24" class="bi"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="m14.5 17.5 2 2 4-4"/></svg>Selecionar</button><button class="btn sm" id="mediaExpand" title="Expandir: abrir a biblioteca grande"><svg viewBox="0 0 24 24" class="bi"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="btn sm primary" data-pick="media">+ Enviar</button></div></div>
-      <div class="chips-row" id="mediaFilter"><button data-f="" class="on">Todos</button><button data-f="video">Vídeos</button><button data-f="image">Imagens</button><button data-f="audio">Playbacks</button></div>
+      <div class="chips-row" id="mediaFilter"><button data-f="" class="on">Todos</button><button data-f="video">Vídeos</button><button data-f="image">Imagens</button><button data-f="audio">Playbacks</button><button data-f="deck">PDF</button></div>
       <div class="drop-zone" id="mediaDrop">
         <svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
         <div><b>Arraste ou cole aqui (Ctrl+V)</b><span>Do WhatsApp, Telegram ou computador</span></div>
@@ -206,7 +206,7 @@
         <button class="btn sm filt-btn" id="mediaFiltBtn" title="Filtrar e ordenar"><svg viewBox="0 0 24 24" class="bi"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg><span id="mediaFiltLbl">Filtro</span></button>
         <div class="filt-pop" id="mediaFiltPop" hidden>
           <div class="fp-h">Categoria</div>
-          <div class="fp-opts cat" data-g="cat"><button data-v="" class="on">Todas</button><button data-v="video"><i class="tdot t-video"></i>Vídeos</button><button data-v="image"><i class="tdot t-image"></i>Imagens</button><button data-v="audio"><i class="tdot t-audio"></i>Playbacks</button></div>
+          <div class="fp-opts cat" data-g="cat"><button data-v="" class="on">Todas</button><button data-v="video"><i class="tdot t-video"></i>Vídeos</button><button data-v="image"><i class="tdot t-image"></i>Imagens</button><button data-v="audio"><i class="tdot t-audio"></i>Playbacks</button><button data-v="deck"><i class="tdot t-deck"></i>PDF e apresentações</button></div>
           <label class="fp-chk"><input type="checkbox" id="mediaGroup"> Separar a lista em seções por categoria</label>
           <div class="fp-h">Ordenar por</div>
           <div class="fp-opts" data-g="sort"><button data-v="new" class="on">Mais recentes</button><button data-v="old">Mais antigos</button><button data-v="name">Nome (A–Z)</button><button data-v="big">Maiores</button><button data-v="small">Menores</button></div>
