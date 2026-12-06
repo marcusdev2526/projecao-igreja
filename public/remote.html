@@ -316,6 +316,13 @@
   <textarea id="edSrc" class="field" spellcheck="false" style="width:100%;background:var(--card);border:1px solid #2a2f37;border-radius:10px;color:#fff;padding:10px"></textarea>
   <div class="bar"><button class="btn w" id="edCancel">Cancelar</button><button class="btn p w" id="edSave">Salvar</button></div>
 </div>
+<!-- ver letra da internet antes de importar -->
+<div class="sheet" id="prevSheet">
+  <h3 id="pvTitle">Letra</h3>
+  <div class="sub" id="pvSub"></div>
+  <div id="pvBody" style="max-height:52dvh;overflow:auto;background:var(--card);border:1px solid #2a2f37;border-radius:10px;padding:10px 12px;font:15px/1.5 Inter,sans-serif"></div>
+  <div class="bar"><button class="btn w" id="pvCancel">Voltar</button><button class="btn w" id="pvImp">Importar</button><button class="btn p w" id="pvSvc">Importar e pôr no culto</button></div>
+</div>
 <!-- louvor novo (colar letra) -->
 <div class="sheet" id="newSheet">
   <h3>Louvor novo</h3>
@@ -645,12 +652,37 @@
     const r = webRes[+b.dataset.w];
     const run = (after) => importWeb(r).then(after).catch((err) => toast(err.message || 'Não consegui importar'));
     sheet(r.title, [r.artist, 'da internet'].filter(Boolean).join(' · '), [
-      { ic: '⬇', label: 'Importar para o computador', cls: 'p', fn: () => run(() => loadSongs()) },
+      { ic: '👁', label: 'Ver a letra inteira', cls: 'p', fn: () => previewWeb(r) },
+      { ic: '⬇', label: 'Importar para o computador', fn: () => run(() => loadSongs()) },
       { ic: '▶', label: 'Importar e projetar agora', fn: () => run((id) => { cmd({ type: 'song', id }); setTimeout(() => showTab('agora'), 300); }) },
       { ic: '⤵', label: 'Importar e pôr no culto, depois do atual', fn: () => run((id) => addToService({ kind: 'song', song_id: id }, true)) },
       { ic: '+', label: 'Importar e pôr no fim do culto', fn: () => run((id) => addToService({ kind: 'song', song_id: id }, false)) },
     ]);
   };
+  // ver a letra inteira antes de importar (para não baixar a música errada)
+  let pvCur = null;
+  async function previewWeb(r) {
+    pvCur = r;
+    $('pvTitle').textContent = r.title;
+    $('pvSub').textContent = [r.artist, r.source].filter(Boolean).join(' · ');
+    $('pvBody').innerHTML = '<div class="empty">Carregando a letra…</div>';
+    $('pvImp').disabled = $('pvSvc').disabled = true;
+    open('prevSheet');
+    try {
+      const p = await api('/api/lyrics/preview', { method: 'POST', body: { url: r.url, title: r.title, artist: r.artist } });
+      if (pvCur !== r) return;
+      $('pvTitle').textContent = p.title || r.title;
+      $('pvSub').textContent = [p.artist || r.artist, r.source, p.slides + ' telas', p.hasEn && 'PT + EN', p.duplicateId && 'já existe um com esse nome'].filter(Boolean).join(' · ');
+      $('pvBody').innerHTML = p.sections.length ? p.sections.map((x) => `<div style="margin-bottom:12px">${x.name ? `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--acc,#8ab4ff)">${esc(x.name)}</div>` : ''}${x.lines.map((l) => `<div>${esc(l.pt)}${l.en ? `<div style="font-size:13px;opacity:.6;font-style:italic">${esc(l.en)}</div>` : ''}</div>`).join('')}</div>`).join('')
+        : `<div style="white-space:pre-wrap">${esc(p.source)}</div>`;
+      $('pvBody').scrollTop = 0;
+      $('pvImp').disabled = $('pvSvc').disabled = false;
+    } catch (err) { if (pvCur === r) $('pvBody').innerHTML = `<div class="empty">${esc(err.message || 'Não consegui abrir a letra')}</div>`; }
+  }
+  $('pvCancel').onclick = () => { pvCur = null; closeSheets(); };
+  const pvRun = (after) => { const r = pvCur; if (!r) return; closeSheets(); importWeb(r).then(after).catch((err) => toast(err.message || 'Não consegui importar')); };
+  $('pvImp').onclick = () => pvRun(() => loadSongs());
+  $('pvSvc').onclick = () => pvRun((id) => addToService({ kind: 'song', song_id: id }, false));
   $('sq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !songs.length) webSearch(); });
   $('pasteBtn').onclick = () => { $('nwSrc').value = $('sq').value.trim() ? $('sq').value.trim() + '\n\n' : ''; open('newSheet'); $('nwSrc').focus(); };
   $('nwCancel').onclick = closeSheets;

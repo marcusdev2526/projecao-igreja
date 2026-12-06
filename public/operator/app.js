@@ -141,7 +141,7 @@ function webBlock(q) {
         const have = webHave(r);
         return `<div class="web-row ${have ? 'have' : ''}" data-w="${i}"><div class="info"><div class="t">${esc(r.title)}${have ? ' <span class="badge ok">✓ na biblioteca</span>' : ''}</div><div class="a">${esc(r.artist || '—')} · <em>${esc(r.source)}</em></div></div>
         ${have ? `<button class="btn sm" data-wact="open" title="Abrir a letra">Abrir</button><button class="btn sm primary" data-wact="svc" title="Colocar no culto">+ Culto</button>`
-          : `<button class="btn sm" data-wact="imp" title="Baixar para a biblioteca">Importar</button><button class="btn sm primary" data-wact="svc" title="Baixar e já colocar no culto">+ Culto</button>`}</div>`;
+          : `<button class="btn sm" data-wact="see" title="Ver a letra inteira antes de importar">👁 Ver</button><button class="btn sm" data-wact="imp" title="Baixar para a biblioteca">Importar</button><button class="btn sm primary" data-wact="svc" title="Baixar e já colocar no culto">+ Culto</button>`}</div>`;
       }).join('')
         : '<div class="empty">Nada encontrado. Tente com o nome do cantor, ex.: “Santo és Fernandinho”, ou um trecho da letra.</div>') + '</div>';
   }
@@ -217,7 +217,19 @@ $('songList').addEventListener('click', async (e) => {
   const have = webHave(r);
   if (b.dataset.wact === 'open' && have) return openEditor(have);
   if (b.dataset.wact === 'svc' && have) return addSongToService(have);
-  b.disabled = true; const old = b.textContent; b.textContent = 'Baixando…';
+  if (b.dataset.wact === 'see') return previewWeb(r, b);
+  return importWeb(r, b.dataset.wact === 'svc', b);
+});
+// clicar no nome do resultado também mostra a letra
+$('songList').addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  const row = e.target.closest('.web-row');
+  const r = row && webRes?.[+row.dataset.w];
+  if (r && !webHave(r)) previewWeb(r, row.querySelector('[data-wact="see"]'));
+});
+async function importWeb(r, toSvc, b) {
+  const old = b?.textContent;
+  if (b) { b.disabled = true; b.textContent = 'Baixando…'; }
   try {
     const j = await api('/api/lyrics/import', { method: 'POST', body: { url: r.url, title: r.title, artist: r.artist } });
     imported.set(r.url, j.id);
@@ -226,10 +238,39 @@ $('songList').addEventListener('click', async (e) => {
     await loadSongs(true);
     if (!document.querySelector(`#songList .song[data-id="${j.id}"]`)) await pinSong(j.id);
     document.querySelector(`#songList .song[data-id="${j.id}"]`)?.scrollIntoView({ block: 'nearest' });
-    if (b.dataset.wact === 'svc') await addSongToService(j.id);
+    if (toSvc) await addSongToService(j.id);
     else toast(j.existed ? 'Esse louvor já estava na biblioteca' : `“${r.title}” baixado para a biblioteca`);
-  } catch (err) { toast(err.message || 'Não consegui importar'); b.disabled = false; b.textContent = old; }
-});
+    return true;
+  } catch (err) { toast(err.message || 'Não consegui importar'); if (b) { b.disabled = false; b.textContent = old; } return false; }
+}
+// Ver a letra inteira antes de importar (evita baixar a música errada)
+let lpCur = null;
+async function previewWeb(r, b) {
+  lpCur = r;
+  $('lpTitle').textContent = r.title;
+  $('lpMeta').innerHTML = `${esc(r.artist || '—')} · <em>${esc(r.source || '')}</em>`;
+  $('lpBody').innerHTML = '<div class="empty">Carregando a letra…</div>';
+  $('lpNote').textContent = '';
+  $('lpImp').disabled = $('lpSvc').disabled = true;
+  if (!$('lyrPrev').open) $('lyrPrev').showModal();
+  try {
+    const p = await api('/api/lyrics/preview', { method: 'POST', body: { url: r.url, title: r.title, artist: r.artist } });
+    if (lpCur !== r) return;
+    $('lpTitle').textContent = p.title || r.title;
+    $('lpMeta').innerHTML = `${esc(p.artist || r.artist || '—')} · <em>${esc(r.source || '')}</em> · ${p.slides} tela${p.slides === 1 ? '' : 's'}${p.hasEn ? ' · PT + EN' : ''}`;
+    $('lpBody').innerHTML = p.sections.length ? p.sections.map((s) => `<div class="lp-sec">${s.name ? `<div class="lp-n">${esc(s.name)}</div>` : ''}${s.lines.map((l) => `<div>${esc(l.pt)}${l.en ? `<span class="lp-en">${esc(l.en)}</span>` : ''}</div>`).join('')}</div>`).join('')
+      : `<pre class="lp-raw">${esc(p.source)}</pre>`;
+    $('lpBody').scrollTop = 0;
+    if (p.duplicateId) $('lpNote').textContent = 'Já existe um louvor com esse nome na biblioteca.';
+    $('lpImp').disabled = $('lpSvc').disabled = false;
+  } catch (err) {
+    if (lpCur !== r) return;
+    $('lpBody').innerHTML = `<div class="empty">${esc(err.message || 'Não consegui abrir a letra')}</div>`;
+  }
+}
+$('lpClose').onclick = () => { lpCur = null; $('lyrPrev').close(); };
+$('lpImp').onclick = async () => { const r = lpCur; if (r && await importWeb(r, false, $('lpImp'))) { $('lyrPrev').close(); loadSongs(true); } };
+$('lpSvc').onclick = async () => { const r = lpCur; if (r && await importWeb(r, true, $('lpSvc'))) { $('lyrPrev').close(); loadSongs(true); } };
 const justIn = new Set();
 // louvor baixado que não bate com a busca (ex.: buscou por um trecho): mostra em cima mesmo assim
 async function pinSong(id) {

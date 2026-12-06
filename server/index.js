@@ -1257,10 +1257,27 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
   }));
   // Buscar letra na internet e importar com 1 clique
   app.get('/api/lyrics/search', wrap(async (req, res) => ok(res, await searchLyricsOnline(req.query.q, { fetchImpl: safeFetch }))));
-  app.post('/api/lyrics/import', wrap(async (req, res) => {
-    const url = String(req.body.url || '');
+  // Ver a letra inteira ANTES de importar (o que foi baixado fica guardado uns minutos: importar depois não baixa de novo)
+  const lyricCache = new Map(); // url → { source, at }
+  async function onlineSource(body) {
+    const url = String(body.url || '');
     if (!/^(https?:\/\/|ovh:|lrclib:)/.test(url)) throw new Error('Resultado inválido');
-    const source = await fetchOnlineResult(url, { fetchImpl: safeFetch, title: String(req.body.title || ''), artist: String(req.body.artist || '') });
+    const c = lyricCache.get(url);
+    if (c && Date.now() - c.at < 20 * 60e3) return c.source;
+    const source = await fetchOnlineResult(url, { fetchImpl: safeFetch, title: String(body.title || ''), artist: String(body.artist || '') });
+    lyricCache.set(url, { source, at: Date.now() });
+    if (lyricCache.size > 60) lyricCache.delete(lyricCache.keys().next().value);
+    return source;
+  }
+  app.post('/api/lyrics/preview', wrap(async (req, res) => {
+    const source = await onlineSource(req.body);
+    const p = parseSong(source);
+    const dup = repo.findDuplicate(p.title || '', p.artist || '');
+    ok(res, { source, title: p.title, artist: p.artist, sections: p.sections.map((x) => ({ name: x.name || '', lines: (x.lines || []).map((l) => ({ pt: l.pt || '', en: l.en || '' })) })),
+      slides: buildSlides(p, { maxLines: 2 }).length, hasEn: p.hasEn, duplicateId: dup?.id || null });
+  }));
+  app.post('/api/lyrics/import', wrap(async (req, res) => {
+    const source = await onlineSource(req.body);
     const p = parseSong(source);
     const dup = repo.findDuplicate(p.title || '', p.artist || '');
     if (dup && !req.body.force) return ok(res, { id: dup.id, existed: true });

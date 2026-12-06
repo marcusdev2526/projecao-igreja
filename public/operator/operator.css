@@ -2257,3 +2257,17 @@ img.th-wait { background: linear-gradient(110deg, #141b29 30%, #1e2840 50%, #141
 .tdot.t-deck { background: var(--k-deck); }
 
 #itemList .item .a .added { color: var(--accent2); font-weight: 600; }
+
+/* ver letra antes de importar */
+#lyrPrev { width: min(560px, 94vw); }
+#lyrPrev[open] { display: flex; flex-direction: column; max-height: 88vh; }
+.lp-meta { padding: 10px 18px 8px; font-size: 13px; color: var(--muted); }
+.lp-meta em { font-style: normal; color: var(--accent2); }
+.lp-body { flex: 1; min-height: 120px; overflow: auto; padding: 6px 18px 14px; font-size: 15px; line-height: 1.5; }
+.lp-sec { margin-bottom: 14px; }
+.lp-n { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent2); margin-bottom: 2px; }
+.lp-en { display: block; font-size: 13px; color: var(--muted); font-style: italic; }
+.lp-raw { white-space: pre-wrap; font: inherit; margin: 0; }
+.lp-foot { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; border-top: 1px solid var(--line, #2a2f37); }
+.lp-foot span { flex: 1; font-size: 12px; color: #f5b041; }
+.web-row:not(.have) .info { cursor: pointer; }
