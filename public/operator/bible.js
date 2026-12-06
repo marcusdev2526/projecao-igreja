@@ -112,7 +112,8 @@ export function initBibleView({ api, cmd, toast, esc, getLive, getService, openS
   const project = (verse) => {
     const l = getLive();
     const same = l?.kind === 'bible' && l.bible?.book === st.book && l.bible?.chapter === st.chapter;
-    const idx = same ? l.slides.findIndex((s, i) => i === Math.floor((verse - 1) / (l.biblePer || 1))) : -1;
+    // acha a tela que tem ESTE versículo (versículo longo ocupa 2 telas, então não dá para calcular pela posição)
+    const idx = same ? l.slides.findIndex((s) => Array.isArray(s.vs) && s.vs.includes(verse)) : -1;
     if (same && idx >= 0) cmd({ type: 'goto', index: idx });
     else cmd({ type: 'bible', book: st.book, chapter: st.chapter, verse });
     st.focus = verse;

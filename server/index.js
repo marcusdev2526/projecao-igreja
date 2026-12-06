@@ -513,7 +513,7 @@ export function startServer({ port = Number(process.env.PORT) || 3000, dataDir =
       total: live.slides.length,
       slide,
       next: live.slides[live.index + 1] || null,
-      slides: live.slides.map((s) => ({ index: s.index, name: s.name, code: s.code, part: s.part, parts: s.parts, type: s.type, preview: preview(s) })),
+      slides: live.slides.map((s) => ({ index: s.index, name: s.name, code: s.code, part: s.part, parts: s.parts, type: s.type, preview: preview(s), ...(s.verses ? { vs: s.verses.map((v) => v.n) } : {}) })),
       message: live.message,
       logo: live.logo,
       waiting: live.waiting,
